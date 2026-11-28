@@ -167,16 +167,20 @@ function switchTab(tab) {
 // === SECCIÓN 0: INICIO & PULSO DEL DÍA (5 HITOS) ===
 const NORMAL_SOCIAL_PHRASES = [
   'Nadie te va a aplaudir al principio, hazlo por ti y sigue avanzando.',
-  'Un buen día de gym y buena comida siempre cambia el mood.',
+  'Un buen día de gym y buena comida siempre te sube el ánimo.',
   'No tienes que hacerlo perfecto hoy, solo no te rajes.',
   'A veces el mejor plan es desconectarte un rato, comer bien y cumplir tu parte.',
-  'Lo que haces en silencio todos los días se nota tarde o temprano.',
-  'Cero excusas hoy: haz lo que te toca y disfruta el proceso.'
+  'Lo que haces callado todos los días se nota tarde o temprano.',
+  'Hoy toca cumplir contigo mismo y no andar poniendo pretextos.',
+  'Quédate con quien sume paz y con los hábitos que te hacen sentir bien.',
+  'No se trata de tener ganas todos los días, se trata de cumplir.'
 ];
 
 function pickNormalFallbackPhrase() {
-  const idx = Math.floor(Math.random() * NORMAL_SOCIAL_PHRASES.length);
-  return NORMAL_SOCIAL_PHRASES[idx];
+  const cur = localStorage.getItem('nutriai_last_phrase') || '';
+  const pool = NORMAL_SOCIAL_PHRASES.filter((p) => p !== cur);
+  const list = pool.length ? pool : NORMAL_SOCIAL_PHRASES;
+  return list[Math.floor(Math.random() * list.length)];
 }
 
 async function updateDynamicMotivationalPhrase(force) {
@@ -195,7 +199,7 @@ async function updateDynamicMotivationalPhrase(force) {
   }
   if (force) phraseEl.textContent = 'Buscando una frase del día...';
   try {
-    const prompt = `Escribe UNA frase corta y natural tipo reel de Instagram o TikTok (estilo normal, cotidiano, motivador, sobre constancia, gym, vida real o enfocarse; evita palabras rebuscadas o tono robótico/nerd). Máximo 18 palabras, en español, sin comillas ni hashtags. Contexto ligero: ${profilePromptContext()}.`;
+    const prompt = 'Dame UNA frase corta y natural estilo TikTok o reel de Instagram de vida cotidiana, gym, actitud o constancia. Tono casual de la calle, nada nerd, nada técnico, sin palabras rebuscadas, sin hashtags ni comillas, máximo 16 palabras, en español.';
     const resText = await geminiCall([{ text: prompt }], { json: false, temperature: 0.95 });
     if (resText) {
       const clean = resText.replace(/^["'“”]|["'“”]$/g, '').trim();
