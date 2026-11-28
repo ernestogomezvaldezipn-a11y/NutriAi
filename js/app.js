@@ -1609,14 +1609,14 @@ bindClick('trainerSendBtn', async () => {
 Puedes:
 1) Cambiar rutina ("routine") solo si lo piden.
 2) Crear fichas de estudio ("cards") si piden fichas/tarjeteros. REGLA DE TEMAS: si el usuario pide un tema concreto (ej. "Biología", "Inglés", "Química"), pon ese tema exacto en "tag"; si NO pide un tema concreto, pon "tag": "General" para que no cree un tema nuevo y aparezca en todos.
-3) Filtrar fichas existentes por tema ("filterTopic" y "matchedCardIds") si el usuario pide filtrar o estudiar fichas de un tema entre las existentes (por ejemplo "filtra los que consideres de biología"). Revisa TODAS las fichas en "existingCards" y devuelve en "filterTopic" el nombre del tema (ej. "Biología") y en "matchedCardIds" los "id" de todas las fichas existentes que pertenezcan a ese tema.
+3) Analizar y filtrar fichas existentes por tema ("filterTopic", "matchedCardIds" y "exclusiveTopic") si el usuario pide analizar/filtrar fichas de un tema entre las existentes (por ejemplo "analiza las que ya tengo y que el único tema aparte de todos sea biología"). Revisa TODAS las fichas en "existingCards" y devuelve en "filterTopic" el nombre del tema (ej. "Biología"), en "matchedCardIds" los "id" de las fichas que pertenecen a ese tema, y pon "exclusiveTopic": true si el usuario pide que ese sea el único tema aparte de todos (así las demás fichas pasan a "General" y no dejan temas extra en el selector).
 
 Rutina actual: ${JSON.stringify(getRoutine())}.
 Últimas sesiones: ${JSON.stringify(recentHist)}.
 Fichas actuales en tarjetero (${compactDeck.length} fichas): ${JSON.stringify(compactDeck)}.
 
 Devuelve ÚNICAMENTE JSON válido con esta estructura:
-{"reply": string, "routine": objeto|null, "cards": array|null, "filterTopic": string|null, "matchedCardIds": array|null, "clearTopicFilter": boolean|null}
+{"reply": string, "routine": objeto|null, "cards": array|null, "filterTopic": string|null, "matchedCardIds": array|null, "exclusiveTopic": boolean|null, "clearTopicFilter": boolean|null}
 Donde "cards" es [{"front": string, "frontSub": string, "back": string, "tag": string}].
 Usuario: ${text || '(revisa el archivo adjunto)'}`;
     const parts = [{ text: prompt + (trainerAttachmentText ? `\n\nArchivo adjunto (${fileName}):\n${trainerAttachmentText}` : '') }];
@@ -1637,32 +1637,27 @@ Usuario: ${text || '(revisa el archivo adjunto)'}`;
     } else if (parsed?.filterTopic && isConcreteTopicTag(parsed.filterTopic)) {
       const topicName = String(parsed.filterTopic).trim();
       const fullDeck = getJapaneseDeck();
+      const exclusive = !!parsed.exclusiveTopic;
       const ids = Array.isArray(parsed.matchedCardIds) ? new Set(parsed.matchedCardIds.map(String)) : new Set();
-      let tagged = 0;
-      if (ids.size) {
-        fullDeck.forEach((c) => {
-          if (ids.has(String(c.id)) || ids.has(String(c.num))) {
-            c.tag = topicName;
-            tagged++;
-          }
-        });
-      } else {
-        // Respaldo: buscar coincidencias por palabra clave del tema en las fichas existentes
-        const kw = topicName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-        fullDeck.forEach((c) => {
-          const hay = `${c.front} ${c.frontSub} ${c.back} ${c.tag}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-          if (hay.includes(kw)) {
-            c.tag = topicName;
-            tagged++;
-          }
-        });
-      }
-      if (tagged) safeSetItem('nutriai_jp_cards', JSON.stringify(fullDeck));
+      const kw = topicName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      let matchedCount = 0;
+      fullDeck.forEach((c) => {
+        const hay = `${c.front} ${c.frontSub} ${c.back} ${c.tag}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const isMatch = ids.size
+          ? (ids.has(String(c.id)) || ids.has(String(c.num)))
+          : hay.includes(kw);
+        if (isMatch) {
+          c.tag = topicName;
+          matchedCount++;
+        } else if (exclusive) {
+          c.tag = 'General';
+        }
+      });
+      safeSetItem('nutriai_jp_cards', JSON.stringify(fullDeck));
       jpSelectedTopic = topicName;
       jpDeckIndex = 0;
       renderJapaneseDeck();
-      const filteredCount = getJapaneseDeck().filter((c) => String(c.tag || '').trim() === topicName).length;
-      extra += `\n\n🔎 Tarjeteros filtrados por "${topicName}" (${filteredCount} ficha${filteredCount === 1 ? '' : 's'}).`;
+      extra += `\n\n🔎 Tarjeteros analizados y filtrados por "${topicName}" (${matchedCount} ficha${matchedCount === 1 ? '' : 's'}${exclusive ? ', único tema activo' : ''}).`;
     }
     if (parsed?.cards) {
       const added = addJapaneseCards(parsed.cards);
