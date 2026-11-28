@@ -970,8 +970,6 @@ function renderJapaneseDeck() {
     ? all
     : all.filter((c) => String(c.tag || 'Vocabulario').trim() === jpSelectedTopic);
   const dueCount = topicPool.filter((c) => (c.nextReview || 0) <= Date.now()).length;
-  const dueEl = $('jpDueSummary');
-  if (dueEl) dueEl.textContent = !all.length ? 'Sin tarjetas' : (dueCount > 0 ? `Pendientes: ${dueCount} de ${topicPool.length}` : `✅ Al día (${topicPool.length})`);
 
   const deck = getVisibleJapaneseCards();
   if (jpDeckIndex >= deck.length) jpDeckIndex = 0;
