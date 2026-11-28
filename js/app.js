@@ -155,6 +155,7 @@ function switchTab(tab) {
   else if (tab === 'study') renderJapaneseDeck();
   else if (tab === 'goals') { loadProfileForm(); loadGoalsForm(); loadSettings(); }
   else if (tab === 'command') renderCommand();
+  else if (tab === 'apis') loadApiForm();
 
   window.scrollTo(0, 0);
 }
@@ -1600,34 +1601,17 @@ bindClick('homePhraseBtn', () => {
   updateDynamicMotivationalPhrase(true);
 });
 
-function openApiModal() {
-  $('apiKeyInput').value = localStorage.getItem('nutriai_gemini_key') || '';
+function loadApiForm() {
+  if ($('apiKeyInput')) $('apiKeyInput').value = localStorage.getItem('nutriai_gemini_key') || '';
   if ($('geminiModelSelect')) $('geminiModelSelect').value = getGeminiModel();
   if ($('geminiFreeOnlyCheck')) $('geminiFreeOnlyCheck').checked = isFreeOnlyMode();
   const c = getHabCreds();
-  $('modalHabUidInput').value = c.uid;
-  $('modalHabTokenInput').value = c.token;
-  const modal = $('apiModal');
-  modal.classList.remove('hidden');
-  modal.scrollTop = 0;
+  if ($('modalHabUidInput')) $('modalHabUidInput').value = c.uid;
+  if ($('modalHabTokenInput')) $('modalHabTokenInput').value = c.token;
 }
 
-function closeApiModal() {
-  const modal = $('apiModal');
-  if (modal && !modal.classList.contains('hidden')) {
-    modal.classList.add('hidden');
-  }
-}
-
-window.openApiModal = openApiModal;
-window.closeApiModal = closeApiModal;
-
-// En iOS Safari, scrollIntoView al enfocar dentro de un modal fijo puede empujar el contenedor
-// hacia arriba detrás de la Dynamic Island y causar rebotes; dejamos que el usuario desplace el modal.
-bindClick('openModalBtn', openApiModal);
-bindClick('closeModalBtn', closeApiModal);
-bindClick('closeModalBtn2', closeApiModal);
-$('apiModal')?.addEventListener('click', (e) => { if (e.target === e.currentTarget) closeApiModal(); });
+window.openApiModal = () => switchTab('apis');
+window.closeApiModal = () => switchTab('home');
 
 bindClick('saveApiKeyBtn', () => {
   const k = $('apiKeyInput').value.trim();
@@ -1637,7 +1621,8 @@ bindClick('saveApiKeyBtn', () => {
   const uid = $('modalHabUidInput').value.trim(), tok = $('modalHabTokenInput').value.trim();
   if (uid) safeSetItem('nutriai_hab_uid', uid); else localStorage.removeItem('nutriai_hab_uid');
   if (tok) safeSetItem('nutriai_hab_token', tok); else localStorage.removeItem('nutriai_hab_token');
-  refreshAiStatus(); updateHabBadge(); closeApiModal();
+  refreshAiStatus(); updateHabBadge();
+  switchTab('home');
   showToast('Credenciales y modelo guardados');
   if (uid && tok) syncHabitica();
 });

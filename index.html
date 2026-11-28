@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="apple-mobile-web-app-title" content="NutriAI" />
   <meta name="theme-color" content="#09090b" />
   <link rel="manifest" href="./manifest.json" />
@@ -52,7 +52,7 @@
         </div>
       </div>
 
-      <button id="openModalBtn" aria-label="Configurar API Keys" class="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white active:scale-95 transition cursor-pointer" title="Configurar APIs y Modelo">
+      <button id="openModalBtn" data-tab="apis" aria-label="Configurar API Keys" class="tab-trigger p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white active:scale-95 transition cursor-pointer" title="Configurar APIs y Modelo">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
           <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -62,7 +62,7 @@
   </header>
 
   <!-- BARRA DE NAVEGACIÓN SUPERIOR RÁPIDA -->
-  <div class="sticky top-[92px] z-40 bg-[#09090b]/95 backdrop-blur-md border-b border-zinc-800/80 px-4 py-2">
+  <div class="sticky top-[61px] z-40 bg-[#09090b]/95 backdrop-blur-md border-b border-zinc-800/80 px-4 py-2">
     <div class="max-w-lg mx-auto grid grid-cols-3 gap-2">
       <button data-tab="study" class="tab-trigger flex flex-col items-center gap-1 py-2 w-full rounded-xl bg-zinc-900 border border-zinc-800 text-sky-300 text-xs font-semibold cursor-pointer" aria-label="Estudio">
         <svg class="w-5 h-5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
@@ -935,7 +935,7 @@
     <section id="tab-goals" class="app-section hidden space-y-4">
       <div class="flex items-center justify-between gap-2">
         <h2 class="text-lg font-bold text-white">Perfil, Metas y Respaldo</h2>
-        <button type="button" onclick="openApiModal()" class="px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-bold text-xs cursor-pointer active:scale-95">🔑 Configurar APIs</button>
+        <button type="button" data-tab="apis" class="tab-trigger px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-bold text-xs cursor-pointer active:scale-95">🔑 Configurar APIs</button>
       </div>
 
       <!-- PERFIL PERSONAL EDITABLE (DESACOPLADO DE PROMPTS) -->
@@ -1131,6 +1131,56 @@
         <div id="cmdBriefResult" class="space-y-2"></div>
       </div>
     </section>
+    <!-- SECCIÓN 8: CONFIGURACIÓN DE APIS E IA (PÁGINA NATIVA SIN REBOTE EN IOS) -->
+    <section id="tab-apis" class="app-section hidden space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-bold text-white">Configuración de APIs e IA</h2>
+          <p class="text-[11px] text-zinc-400">Se guarda localmente en tu iPhone</p>
+        </div>
+        <button type="button" id="closeModalBtn" data-tab="home" class="tab-trigger px-3 py-1.5 rounded-xl bg-zinc-800 text-zinc-200 hover:text-white text-xs font-bold cursor-pointer">← Volver</button>
+      </div>
+
+      <div class="bg-[#121215] border border-zinc-800 rounded-3xl p-4 space-y-4">
+        <div>
+          <label class="block text-xs text-emerald-400 mb-1.5 font-semibold">Google Gemini API Key</label>
+          <input type="text" id="apiKeyInput" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="AIzaSy..." class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-3 text-xs text-white font-mono focus:outline-none focus:border-emerald-500" />
+        </div>
+
+        <div>
+          <label class="block text-xs text-sky-400 mb-1.5 font-semibold">Modelo preferido de Gemini</label>
+          <select id="geminiModelSelect" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-3 text-xs text-white font-mono focus:outline-none focus:border-sky-500">
+            <option value="gemini-3.8-flash">gemini-3.8-flash (Gratis / Recomendado)</option>
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Gratis / Rápido)</option>
+            <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (Gratis / Ligero)</option>
+            <option value="gemini-4-hydrogen">gemini-4-hydrogen (Gratis / Nuevo)</option>
+            <option value="gemma-4">gemma-4 (Gratis)</option>
+            <option value="gemini-2.5-flash">gemini-2.5-flash (Legado)</option>
+            <option value="gemini-2.5-pro">gemini-2.5-pro (Legado)</option>
+          </select>
+          <label class="flex items-center justify-between gap-2 mt-2.5 bg-zinc-900/90 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs text-zinc-200 cursor-pointer">
+            <span>Automático gratuito (rotar entre modelos gratis si falta cuota)</span>
+            <input type="checkbox" id="geminiFreeOnlyCheck" checked class="rounded bg-zinc-950 border-zinc-700 text-emerald-500 focus:ring-0 cursor-pointer" />
+          </label>
+        </div>
+
+        <div class="pt-2 border-t border-zinc-800/80 space-y-3">
+          <div>
+            <label class="block text-xs text-purple-400 mb-1.5 font-semibold">Habitica User ID</label>
+            <input type="text" id="modalHabUidInput" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="dc2243db-f316-..." class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-3 text-xs text-white font-mono focus:outline-none focus:border-purple-500" />
+          </div>
+          <div>
+            <label class="block text-xs text-purple-400 mb-1.5 font-semibold">Habitica API Token</label>
+            <input type="password" id="modalHabTokenInput" autocomplete="off" placeholder="Tu token secreto..." class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-3 text-xs text-white font-mono focus:outline-none focus:border-purple-500" />
+          </div>
+        </div>
+
+        <div class="flex gap-2 pt-2">
+          <button type="button" id="saveApiKeyBtn" class="flex-1 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs cursor-pointer active:scale-95">Guardar Credenciales</button>
+          <button type="button" id="closeModalBtn2" data-tab="home" class="tab-trigger py-3 px-4 rounded-2xl bg-zinc-800 text-zinc-300 font-semibold text-xs cursor-pointer">Cancelar</button>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- Navegación Inferior -->
@@ -1243,53 +1293,6 @@
       <div id="html5QrReader" class="hidden w-full rounded-2xl overflow-hidden border border-zinc-700 bg-black"></div>
       <p id="scanStatusText" class="text-center text-xs text-zinc-400">Apunta la cámara al código de barras (Open Food Facts)</p>
       <button id="scanCloseBtn" class="w-full py-2.5 rounded-xl bg-zinc-800 text-zinc-200 font-bold text-xs cursor-pointer">Cancelar</button>
-    </div>
-  </div>
-
-  <!-- Modal Configuración de APIs y Modelo -->
-  <div id="apiModal" class="hidden fixed inset-0 z-[120] bg-black/90 flex items-start justify-center px-4 pb-8 overflow-y-auto overscroll-contain" style="padding-top: calc(env(safe-area-inset-top, 0px) + 64px);">
-    <div id="apiModalCard" class="bg-[#121215] border border-zinc-700/90 rounded-3xl p-5 max-w-md w-full space-y-4 mb-28 shadow-2xl">
-      <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
-        <div>
-          <h3 class="font-bold text-white text-base">Configuración de APIs e IA</h3>
-          <p class="text-[10px] text-zinc-400">Desliza dentro de este cuadro si el teclado cubre algún campo</p>
-        </div>
-        <button type="button" id="closeModalBtn" aria-label="Cerrar" class="px-2.5 py-1 rounded-xl bg-zinc-800 text-zinc-200 hover:text-white text-sm font-bold cursor-pointer">✕</button>
-      </div>
-      <div class="space-y-3">
-        <div>
-          <label class="block text-xs text-emerald-400 mb-1 font-semibold">Google Gemini API Key</label>
-          <input type="text" id="apiKeyInput" placeholder="AIzaSy..." class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs text-white font-mono" />
-        </div>
-        <div>
-          <label class="block text-xs text-sky-400 mb-1 font-semibold">Modelo preferido de Gemini</label>
-          <select id="geminiModelSelect" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs text-white font-mono">
-            <option value="gemini-3.8-flash">gemini-3.8-flash (Gratis / Recomendado)</option>
-            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Gratis / Rápido)</option>
-            <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (Gratis / Ligero)</option>
-            <option value="gemini-4-hydrogen">gemini-4-hydrogen (Gratis / Nuevo)</option>
-            <option value="gemma-4">gemma-4 (Gratis)</option>
-            <option value="gemini-2.5-flash">gemini-2.5-flash (Legado)</option>
-            <option value="gemini-2.5-pro">gemini-2.5-pro (Legado)</option>
-          </select>
-          <label class="flex items-center justify-between gap-2 mt-2.5 bg-zinc-900/90 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-200 cursor-pointer">
-            <span>Automático gratuito (rotar entre modelos gratis si falta cuota)</span>
-            <input type="checkbox" id="geminiFreeOnlyCheck" checked class="rounded bg-zinc-950 border-zinc-700 text-emerald-500 focus:ring-0 cursor-pointer" />
-          </label>
-        </div>
-        <div>
-          <label class="block text-xs text-purple-400 mb-1 font-semibold">Habitica User ID</label>
-          <input type="text" id="modalHabUidInput" placeholder="dc2243db-f316-..." class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs text-white font-mono" />
-        </div>
-        <div>
-          <label class="block text-xs text-purple-400 mb-1 font-semibold">Habitica API Token</label>
-          <input type="password" id="modalHabTokenInput" placeholder="Tu token secreto..." class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs text-white font-mono" />
-        </div>
-      </div>
-      <div class="flex gap-2 pt-2">
-        <button id="saveApiKeyBtn" class="flex-1 py-2.5 rounded-xl bg-emerald-500 text-zinc-950 font-bold text-xs cursor-pointer">Guardar Credenciales</button>
-        <button id="closeModalBtn2" class="py-2.5 px-4 rounded-xl bg-zinc-800 text-zinc-300 font-semibold text-xs cursor-pointer">Cerrar</button>
-      </div>
     </div>
   </div>
 
