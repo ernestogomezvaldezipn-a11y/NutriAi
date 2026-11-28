@@ -37,6 +37,7 @@ let restTimerSeconds = 0;
 let jpDeckIndex = 0;
 let jpCardFlipped = false;
 let jpOnlyDue = false;
+let jpSelectedTopic = '__ALL__';
 let jpEditingId = null;
 let activeProgressChart = 'kcal';
 let scanStream = null;
@@ -164,20 +165,38 @@ function switchTab(tab) {
 }
 
 // === SECCIÓN 0: INICIO & PULSO DEL DÍA (5 HITOS) ===
+const NORMAL_SOCIAL_PHRASES = [
+  'Nadie te va a aplaudir al principio, hazlo por ti y sigue avanzando.',
+  'Un buen día de gym y buena comida siempre cambia el mood.',
+  'No tienes que hacerlo perfecto hoy, solo no te rajes.',
+  'A veces el mejor plan es desconectarte un rato, comer bien y cumplir tu parte.',
+  'Lo que haces en silencio todos los días se nota tarde o temprano.',
+  'Cero excusas hoy: haz lo que te toca y disfruta el proceso.'
+];
+
+function pickNormalFallbackPhrase() {
+  const idx = Math.floor(Math.random() * NORMAL_SOCIAL_PHRASES.length);
+  return NORMAL_SOCIAL_PHRASES[idx];
+}
+
 async function updateDynamicMotivationalPhrase(force) {
   const phraseEl = $('homePhrase'); if (!phraseEl) return;
   const stored = localStorage.getItem('nutriai_last_phrase');
   const ts = Number(localStorage.getItem('nutriai_last_phrase_ts')) || 0;
   if (!force && stored && Date.now() - ts < 30 * 60 * 1000) { phraseEl.textContent = `"${stored}"`; return; }
   if (!getApiKey()) {
-    const g = getGoals();
-    phraseEl.textContent = stored ? `"${stored}"` : `"La disciplina supera la motivación. Mantén el ritmo en tu meta de ${g.calories.toLocaleString()} kcal y tus entrenamientos."`;
+    const fallback = force ? pickNormalFallbackPhrase() : (stored || pickNormalFallbackPhrase());
+    phraseEl.textContent = `"${fallback}"`;
+    if (force) {
+      safeSetItem('nutriai_last_phrase', fallback);
+      safeSetItem('nutriai_last_phrase_ts', String(Date.now()));
+    }
     return;
   }
-  if (force) phraseEl.textContent = 'Pensando una frase para ti...';
+  if (force) phraseEl.textContent = 'Buscando una frase del día...';
   try {
-    const prompt = `Coach personal para: ${profilePromptContext()}. Da UNA frase motivacional potente (máx 25 palabras, español). Solo texto sin comillas.`;
-    const resText = await geminiCall([{ text: prompt }], { json: false, temperature: 0.9 });
+    const prompt = `Escribe UNA frase corta y natural tipo reel de Instagram o TikTok (estilo normal, cotidiano, motivador, sobre constancia, gym, vida real o enfocarse; evita palabras rebuscadas o tono robótico/nerd). Máximo 18 palabras, en español, sin comillas ni hashtags. Contexto ligero: ${profilePromptContext()}.`;
+    const resText = await geminiCall([{ text: prompt }], { json: false, temperature: 0.95 });
     if (resText) {
       const clean = resText.replace(/^["'“”]|["'“”]$/g, '').trim();
       phraseEl.textContent = `"${clean}"`;
@@ -185,7 +204,8 @@ async function updateDynamicMotivationalPhrase(force) {
       safeSetItem('nutriai_last_phrase_ts', String(Date.now()));
     }
   } catch (e) {
-    phraseEl.textContent = `"${stored || 'Constancia milimétrica en cada meta.'}"`;
+    const fb = pickNormalFallbackPhrase();
+    phraseEl.textContent = `"${fb}"`;
   }
 }
 
@@ -898,11 +918,32 @@ function getJapaneseDeck() {
   return (Array.isArray(parsed) ? parsed : defaultJapaneseCards).map(normalizeSrsCard);
 }
 
+function syncJpTopicSelect(allCards) {
+  const sel = $('jpTopicFilter'); if (!sel) return;
+  const topics = [...new Set((allCards || []).map((c) => String(c.tag || 'Vocabulario').trim()).filter(Boolean))];
+  if (jpSelectedTopic !== '__ALL__' && !topics.includes(jpSelectedTopic)) {
+    jpSelectedTopic = '__ALL__';
+  }
+  sel.innerHTML = '<option value="__ALL__">Todos los temas</option>' +
+    topics.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+  sel.value = jpSelectedTopic;
+}
+
+window.setJpTopicFilter = (topic) => {
+  jpSelectedTopic = topic || '__ALL__';
+  jpDeckIndex = 0;
+  renderJapaneseDeck();
+};
+
 function getVisibleJapaneseCards() {
   const all = getJapaneseDeck();
-  if (!jpOnlyDue) return all;
-  const due = all.filter((c) => (c.nextReview || 0) <= Date.now());
-  return due.length ? due : all;
+  let pool = jpSelectedTopic === '__ALL__'
+    ? all
+    : all.filter((c) => String(c.tag || 'Vocabulario').trim() === jpSelectedTopic);
+  if (!pool.length) pool = all;
+  if (!jpOnlyDue) return pool;
+  const due = pool.filter((c) => (c.nextReview || 0) <= Date.now());
+  return due.length ? due : pool;
 }
 
 window.toggleJpFilterMode = () => {
@@ -924,7 +965,11 @@ function calcSrsPreview(card, quality) {
 
 function renderJapaneseDeck() {
   const all = getJapaneseDeck();
-  const dueCount = all.filter((c) => (c.nextReview || 0) <= Date.now()).length;
+  syncJpTopicSelect(all);
+  const topicPool = jpSelectedTopic === '__ALL__'
+    ? all
+    : all.filter((c) => String(c.tag || 'Vocabulario').trim() === jpSelectedTopic);
+  const dueCount = topicPool.filter((c) => (c.nextReview || 0) <= Date.now()).length;
   const dueEl = $('jpDueSummary');
   if (dueEl) dueEl.textContent = !all.length ? 'Sin tarjetas' : (dueCount > 0 ? `Pendientes hoy: ${dueCount} de ${all.length}` : `✅ ¡Al día! (${all.length} tarjetas)`);
 
@@ -1600,7 +1645,6 @@ function updatePushBtn() {
 }
 
 bindClick('homePhraseBtn', () => {
-  if (!getApiKey()) { showToast('Configura tu API key de Gemini (⚙️)'); return; }
   updateDynamicMotivationalPhrase(true);
 });
 

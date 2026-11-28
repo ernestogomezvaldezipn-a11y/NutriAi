@@ -810,7 +810,10 @@
               <p id="jpDueSummary" class="text-[10px] text-zinc-400">Toca la tarjeta para ver la respuesta</p>
             </div>
           </div>
-          <div class="flex items-center gap-1.5 shrink-0">
+          <div class="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+            <select id="jpTopicFilter" onchange="setJpTopicFilter(this.value)" aria-label="Filtrar por tema" class="text-[10px] bg-zinc-900 border border-zinc-700 text-sky-300 px-2 py-1 rounded-full font-semibold cursor-pointer focus:outline-none focus:border-sky-400">
+              <option value="__ALL__">Todos los temas</option>
+            </select>
             <button type="button" id="jpFilterBtn" onclick="toggleJpFilterMode()" class="text-[10px] bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-2.5 py-1 rounded-full font-semibold cursor-pointer">Solo pendientes</button>
             <span id="jpDeckCounter" class="text-xs font-bold text-amber-400 bg-amber-500/15 border border-zinc-800/80 px-2.5 py-1 rounded-full">1 / 1</span>
           </div>
