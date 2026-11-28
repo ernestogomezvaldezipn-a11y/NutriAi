@@ -922,18 +922,16 @@ function getJapaneseDeck() {
   return (Array.isArray(parsed) ? parsed : defaultJapaneseCards).map(normalizeSrsCard);
 }
 
-function syncJpTopicSelect(allCards) {
+function syncJpTopicSelect() {
   const sel = $('jpTopicFilter');
   const topics = getUserJpTopics();
-  if (sel) {
-    if (jpSelectedTopic !== '__ALL__' && !topics.includes(jpSelectedTopic)) {
-      jpSelectedTopic = '__ALL__';
-    }
-    sel.innerHTML = '<option value="__ALL__">Todos los temas</option>' +
-      topics.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
-    sel.value = jpSelectedTopic;
+  if (!sel) return;
+  if (jpSelectedTopic !== '__ALL__' && !topics.includes(jpSelectedTopic)) {
+    jpSelectedTopic = '__ALL__';
   }
-  syncTopicQtyInput(allCards);
+  sel.innerHTML = '<option value="__ALL__">Todos los temas</option>' +
+    topics.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+  sel.value = jpSelectedTopic;
 }
 
 window.setJpTopicFilter = (topic) => {
@@ -1121,7 +1119,6 @@ window.restoreDefaultJapaneseCards = () => {
 };
 
 const JP_TOPICS_KEY = 'nutriai_jp_user_topics';
-const JP_TOPIC_QTY_KEY = 'nutriai_jp_topic_quantities';
 
 function getUserJpTopics() {
   const raw = safeParse(localStorage.getItem(JP_TOPICS_KEY), []);
@@ -1134,86 +1131,136 @@ function saveUserJpTopics(list) {
   return clean;
 }
 
-function getTopicQtyMap() {
-  const raw = safeParse(localStorage.getItem(JP_TOPIC_QTY_KEY), {});
-  return (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
-}
-
-function saveTopicQtyMap(map) {
-  safeSetItem(JP_TOPIC_QTY_KEY, JSON.stringify(map || {}));
-}
-
-function syncTopicQtyInput(allCards) {
-  const qtyEl = $('jpTopicQtyInput'); if (!qtyEl) return;
-  const map = getTopicQtyMap();
-  if (jpSelectedTopic === '__ALL__') {
-    const savedAll = map['__ALL__'];
-    qtyEl.value = String(savedAll !== undefined ? savedAll : (allCards || []).length);
-  } else {
-    const matched = (allCards || []).filter((c) => String(c.tag || '').trim() === jpSelectedTopic).length;
-    const savedT = map[jpSelectedTopic];
-    qtyEl.value = String(savedT !== undefined ? savedT : matched);
-  }
-}
-
-bindEvent('jpTopicQtyInput', 'change', () => {
-  const qtyEl = $('jpTopicQtyInput'); if (!qtyEl) return;
-  const val = Math.max(0, Math.round(Number(qtyEl.value) || 0));
-  qtyEl.value = String(val);
-  const map = getTopicQtyMap();
-  const key = jpSelectedTopic === '__ALL__' ? '__ALL__' : jpSelectedTopic;
-  map[key] = val;
-  saveTopicQtyMap(map);
-  showToast(`Cantidad actualizada a ${val}`);
-});
-
-window.addUserJpTopic = () => {
-  const inp = $('jpNewTopicInput');
-  const rawVal = inp ? inp.value : prompt('Nombre del tema que quieres agregar:');
-  const clean = String(rawVal || '').trim();
-  if (!clean) { showToast('Escribe el nombre del tema'); return; }
-  if (/^(todos|general|sin tema|varios|all|none)$/i.test(clean)) {
-    showToast('Ese nombre está reservado para todos los temas');
+function renderJpTopicsMenuList() {
+  const box = $('jpMenuTopicsList'); if (!box) return;
+  const topics = getUserJpTopics();
+  const deck = getJapaneseDeck();
+  if (!topics.length) {
+    box.innerHTML = '<div class="text-[11px] text-zinc-500 italic py-1">No has agregado temas aún. Los tarjeteros se muestran en Todos los temas.</div>';
     return;
   }
-  const topics = saveUserJpTopics([...getUserJpTopics(), clean]);
-  const qtyVal = Math.max(0, Math.round(Number($('jpTopicQtyInput')?.value) || 0));
-  const map = getTopicQtyMap();
-  map[clean] = qtyVal;
-  saveTopicQtyMap(map);
-  if (inp) inp.value = '';
-  jpSelectedTopic = clean;
-  jpDeckIndex = 0;
-  renderJapaneseDeck();
-  showToast(`Tema "${clean}" agregado (${topics.length} tema${topics.length === 1 ? '' : 's'})`);
+  box.innerHTML = topics.map((t) => {
+    const cnt = deck.filter((c) => String(c.tag || '').trim() === t).length;
+    return `
+      <div class="flex items-center justify-between gap-2 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs">
+        <span class="font-semibold text-white truncate">${esc(t)} <span class="text-[10px] text-zinc-400 font-normal">(${cnt})</span></span>
+        <button type="button" onclick="removeUserJpTopicByName('${esc(t)}')" class="text-rose-400 hover:text-rose-300 font-bold text-[11px] cursor-pointer shrink-0">Quitar</button>
+      </div>`;
+  }).join('');
+}
+
+window.toggleJpTopicsMenu = (forceOpen) => {
+  const panel = $('jpTopicsMenuPanel'); if (!panel) return;
+  const nextOpen = typeof forceOpen === 'boolean' ? forceOpen : panel.classList.contains('hidden');
+  panel.classList.toggle('hidden', !nextOpen);
+  if (nextOpen) {
+    renderJpTopicsMenuList();
+    $('jpMenuNewTopicInput')?.focus();
+  }
 };
 
-window.removeCurrentUserJpTopic = () => {
+window.addTopicFromMenu = () => {
+  const inp = $('jpMenuNewTopicInput');
+  const clean = String(inp?.value || '').trim();
+  if (!clean) { showToast('Escribe el nombre del tema'); return; }
+  if (/^(todos|general|sin tema|varios|all|none)$/i.test(clean)) {
+    showToast('"Todos" es la vista general para tarjetas sin tema asignado');
+    return;
+  }
+  saveUserJpTopics([...getUserJpTopics(), clean]);
+  if (inp) inp.value = '';
+  renderJapaneseDeck();
+  renderJpTopicsMenuList();
+  showToast(`Tema "${clean}" agregado`);
+};
+
+window.removeUserJpTopicByName = (target) => {
   const curTopics = getUserJpTopics();
-  if (!curTopics.length) { showToast('No tienes temas agregados para quitar'); return; }
-  const target = (jpSelectedTopic !== '__ALL__' && curTopics.includes(jpSelectedTopic))
-    ? jpSelectedTopic
-    : curTopics[curTopics.length - 1];
-  if (!confirm(`¿Quitar el tema "${target}"?`)) return;
-  const remaining = saveUserJpTopics(curTopics.filter((t) => t !== target));
-  const map = getTopicQtyMap();
-  delete map[target];
-  saveTopicQtyMap(map);
+  if (!curTopics.includes(target)) return;
+  saveUserJpTopics(curTopics.filter((t) => t !== target));
   const deck = getJapaneseDeck();
-  let resetCards = 0;
+  let changed = 0;
   deck.forEach((c) => {
     if (String(c.tag || '').trim() === target) {
       c.tag = 'General';
-      resetCards++;
+      changed++;
     }
   });
-  if (resetCards) safeSetItem('nutriai_jp_cards', JSON.stringify(deck));
+  if (changed) safeSetItem('nutriai_jp_cards', JSON.stringify(deck));
   if (jpSelectedTopic === target) {
     jpSelectedTopic = '__ALL__';
     jpDeckIndex = 0;
   }
   renderJapaneseDeck();
-  showToast(`Tema "${target}" quitado (${remaining.length} restante${remaining.length === 1 ? '' : 's'})`);
+  renderJpTopicsMenuList();
+  showToast(`Tema "${target}" quitado`);
+};
+
+function applyTopicAssignmentsToDeck(assignments, userTopics) {
+  const fullDeck = getJapaneseDeck();
+  const allowedMap = new Map(userTopics.map((t) => [t.toLowerCase(), t]));
+  const assignMap = new Map();
+  (Array.isArray(assignments) ? assignments : []).forEach((a) => {
+    if (!a || a.id === undefined) return;
+    const rawTopic = String(a.topic || '').trim().toLowerCase();
+    const matched = allowedMap.get(rawTopic) || 'General';
+    assignMap.set(String(a.id), matched);
+  });
+  let matchedCount = 0;
+  fullDeck.forEach((c) => {
+    const chosen = assignMap.get(String(c.id)) ?? assignMap.get(String(c.num)) ?? 'General';
+    c.tag = chosen;
+    if (chosen !== 'General') matchedCount++;
+  });
+  safeSetItem('nutriai_jp_cards', JSON.stringify(fullDeck));
+  jpDeckIndex = 0;
+  renderJapaneseDeck();
+  renderJpTopicsMenuList();
+  return { total: fullDeck.length, matchedCount };
+}
+
+window.sortJapaneseCardsWithTopicsAI = async () => {
+  const userTopics = getUserJpTopics();
+  const fullDeck = getJapaneseDeck();
+  const statusEl = $('jpTopicSortStatus');
+  const btn = $('jpSortWithAiBtn');
+  if (!fullDeck.length) { showToast('No hay tarjeteros para ordenar'); return; }
+  if (!userTopics.length) {
+    fullDeck.forEach((c) => { c.tag = 'General'; });
+    safeSetItem('nutriai_jp_cards', JSON.stringify(fullDeck));
+    jpSelectedTopic = '__ALL__';
+    jpDeckIndex = 0;
+    renderJapaneseDeck();
+    renderJpTopicsMenuList();
+    showToast('Sin temas agregados: todos los tarjeteros están en Todos los temas');
+    return;
+  }
+  if (btn?.dataset.busy === '1') return;
+  if (btn) { btn.dataset.busy = '1'; btn.classList.add('opacity-60'); }
+  if (statusEl) {
+    statusEl.classList.remove('hidden');
+    statusEl.textContent = 'Analizando y ordenando tarjeteros según tus temas...';
+  }
+  try {
+    const compact = fullDeck.map((c) => ({
+      id: c.id,
+      front: c.front,
+      frontSub: c.frontSub,
+      back: String(c.back || '').replace(/<[^>]+>/g, ' ').slice(0, 120)
+    }));
+    const prompt = `Clasifica cada tarjetero únicamente entre estos temas del usuario: ${JSON.stringify(userTopics)}. Si un tarjetero no coincide claramente con ninguno de esos temas, asígnale "General". No inventes temas nuevos. Tarjeteros: ${JSON.stringify(compact)}. Devuelve ÚNICAMENTE JSON: {"assignments": [{"id": string, "topic": string}]}`;
+    const parsed = parseAIJson(await geminiCall([{ text: prompt }], { json: true, temperature: 0.2 }));
+    const res = applyTopicAssignmentsToDeck(parsed?.assignments, userTopics);
+    if (statusEl) {
+      statusEl.textContent = `✅ Listo: ${res.matchedCount} asignados a tus temas; el resto quedó en Todos los temas.`;
+    }
+    showToast('Tarjeteros ordenados según tus temas');
+  } catch (e) {
+    if (statusEl) statusEl.textContent = e.message;
+    showToast(e.message);
+  } finally {
+    if (btn) { btn.dataset.busy = ''; btn.classList.remove('opacity-60'); }
+  }
 };
 
 function addJapaneseCards(list, forcedTopic) {
@@ -1723,28 +1770,8 @@ Usuario: ${text || '(revisa el archivo adjunto)'}`;
       if (newR) { safeSetItem('nutriai_weekly_routine', JSON.stringify(newR)); renderRoutineView(); extra += '\n\n✅ Rutina actualizada.'; }
     }
     if (Array.isArray(parsed?.assignments) && parsed.assignments.length) {
-      const fullDeck = getJapaneseDeck();
-      const allowedMap = new Map(userTopics.map((t) => [t.toLowerCase(), t]));
-      const assignMap = new Map();
-      parsed.assignments.forEach((a) => {
-        if (!a || !a.id) return;
-        const wanted = String(a.topic || '').trim().toLowerCase();
-        const validTopic = allowedMap.get(wanted) || 'General';
-        assignMap.set(String(a.id), validTopic);
-      });
-      let updatedCount = 0;
-      fullDeck.forEach((c) => {
-        if (assignMap.has(String(c.id)) || assignMap.has(String(c.num))) {
-          c.tag = assignMap.get(String(c.id)) ?? assignMap.get(String(c.num));
-          updatedCount++;
-        }
-      });
-      if (updatedCount) {
-        safeSetItem('nutriai_jp_cards', JSON.stringify(fullDeck));
-        jpDeckIndex = 0;
-        renderJapaneseDeck();
-        extra += `\n\n✅ ${updatedCount} tarjetero(s) analizado(s) y asignado(s) a tus temas.`;
-      }
+      const res = applyTopicAssignmentsToDeck(parsed.assignments, userTopics);
+      extra += `\n\n✅ Tarjeteros analizados: ${res.matchedCount} asignados a tus temas y el resto en Todos los temas.`;
     }
     if (parsed?.cards) {
       const added = addJapaneseCards(parsed.cards);
