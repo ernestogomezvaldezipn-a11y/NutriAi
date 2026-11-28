@@ -924,7 +924,13 @@ function getJapaneseDeck() {
 
 function syncJpTopicSelect(allCards) {
   const sel = $('jpTopicFilter'); if (!sel) return;
-  const topics = [...new Set((allCards || []).map((c) => String(c.tag || 'Vocabulario').trim()).filter(Boolean))];
+  // Solo se agregan como temas filtrables los temas concretos (no "General" ni vacíos),
+  // de modo que las fichas sin tema concreto aparezcan siempre en "Todos los temas".
+  const topics = [...new Set(
+    (allCards || [])
+      .map((c) => String(c.tag || '').trim())
+      .filter((t) => isConcreteTopicTag(t))
+  )];
   if (jpSelectedTopic !== '__ALL__' && !topics.includes(jpSelectedTopic)) {
     jpSelectedTopic = '__ALL__';
   }
@@ -1062,7 +1068,8 @@ window.saveJpCardEditor = () => {
   const front = $('jpEditFront').value.trim();
   const frontSub = $('jpEditFrontSub').value.trim();
   const backRaw = $('jpEditBack').value.trim();
-  const tag = $('jpEditTag').value.trim() || 'Vocabulario';
+  const rawTag = $('jpEditTag').value.trim();
+  const tag = isConcreteTopicTag(rawTag) ? rawTag : 'General';
   if (!front || !backRaw) { showToast('Escribe al menos el frente y la respuesta'); return; }
   const back = backRaw.replace(/\n/g, '<br>');
   const deck = getJapaneseDeck();
@@ -1115,14 +1122,22 @@ window.restoreDefaultJapaneseCards = () => {
   showToast(`Se restauraron ${missing.length} tarjetas iniciales`);
 };
 
-function addJapaneseCards(list) {
+function isConcreteTopicTag(tag) {
+  const t = String(tag || '').trim();
+  if (!t) return false;
+  return !/^(todos|general|sin tema|varios|all|none)$/i.test(t);
+}
+
+function addJapaneseCards(list, forcedTopic) {
   const deck = getJapaneseDeck(); let added = 0;
-  (Array.isArray(list) ? list : []).slice(0, 30).forEach((c, i) => {
+  (Array.isArray(list) ? list : []).slice(0, 40).forEach((c, i) => {
     if (!c || !String(c.front || '').trim() || !String(c.back || '').trim()) return;
+    const rawTag = forcedTopic ? forcedTopic : String(c.tag || '').trim();
+    const finalTag = isConcreteTopicTag(rawTag) ? rawTag : 'General';
     deck.push(normalizeSrsCard({
       id: 'jp_' + Date.now() + '_' + i,
       num: String(deck.length + 1).padStart(2, '0'),
-      front: c.front, frontSub: c.frontSub || '', back: c.back, tag: c.tag || 'Vocabulario'
+      front: c.front, frontSub: c.frontSub || '', back: c.back, tag: finalTag
     }, deck.length));
     added++;
   });
@@ -1583,7 +1598,27 @@ bindClick('trainerSendBtn', async () => {
   const fileName = trainerAttachmentName || '';
   try {
     const recentHist = getGymHistory().slice(-15);
-    const prompt = `Entrenador personal para: ${profilePromptContext()}. Analiza estancamiento de pesos, historial reciente y responde en español. Rutina actual: ${JSON.stringify(getRoutine())}. Últimas sesiones: ${JSON.stringify(recentHist)}. Devuelve ÚNICAMENTE JSON: {"reply": string, "routine": objeto|null, "cards": array|null}. "routine" solo si el usuario pide cambiar la rutina; formato: {"Lunes": [{"name": string, "weight": number, "reps": string, "sets": number, "notes": string}], ...}. "cards" solo si pide fichas de estudio; formato: [{"front": string, "frontSub": string, "back": string (puedes usar <b> y <br>), "tag": string}]. Usuario: ${text || '(revisa el archivo adjunto)'}`;
+    const compactDeck = getJapaneseDeck().map((c) => ({
+      id: c.id,
+      num: c.num,
+      front: c.front,
+      frontSub: c.frontSub,
+      tag: c.tag
+    }));
+    const prompt = `Entrenador y tutor de estudio para: ${profilePromptContext()}. Responde siempre en español claro.
+Puedes:
+1) Cambiar rutina ("routine") solo si lo piden.
+2) Crear fichas de estudio ("cards") si piden fichas/tarjeteros. REGLA DE TEMAS: si el usuario pide un tema concreto (ej. "Biología", "Inglés", "Química"), pon ese tema exacto en "tag"; si NO pide un tema concreto, pon "tag": "General" para que no cree un tema nuevo y aparezca en todos.
+3) Filtrar fichas existentes por tema ("filterTopic" y "matchedCardIds") si el usuario pide filtrar o estudiar fichas de un tema entre las existentes (por ejemplo "filtra los que consideres de biología"). Revisa TODAS las fichas en "existingCards" y devuelve en "filterTopic" el nombre del tema (ej. "Biología") y en "matchedCardIds" los "id" de todas las fichas existentes que pertenezcan a ese tema.
+
+Rutina actual: ${JSON.stringify(getRoutine())}.
+Últimas sesiones: ${JSON.stringify(recentHist)}.
+Fichas actuales en tarjetero (${compactDeck.length} fichas): ${JSON.stringify(compactDeck)}.
+
+Devuelve ÚNICAMENTE JSON válido con esta estructura:
+{"reply": string, "routine": objeto|null, "cards": array|null, "filterTopic": string|null, "matchedCardIds": array|null}
+Donde "cards" es [{"front": string, "frontSub": string, "back": string, "tag": string}].
+Usuario: ${text || '(revisa el archivo adjunto)'}`;
     const parts = [{ text: prompt + (trainerAttachmentText ? `\n\nArchivo adjunto (${fileName}):\n${trainerAttachmentText}` : '') }];
     if (trainerAttachmentBase64) parts.push({ inlineData: { mimeType: trainerAttachmentMime, data: trainerAttachmentBase64 } });
     const raw = await geminiCall(parts, { json: true });
@@ -1594,7 +1629,29 @@ bindClick('trainerSendBtn', async () => {
       const newR = sanitizeRoutine(parsed.routine);
       if (newR) { safeSetItem('nutriai_weekly_routine', JSON.stringify(newR)); renderRoutineView(); extra += '\n\n✅ Rutina actualizada.'; }
     }
-    if (parsed?.cards) { const added = addJapaneseCards(parsed.cards); if (added) extra += `\n\n✅ ${added} ficha(s) agregadas a Tango-Cho.`; }
+    if (parsed?.filterTopic && isConcreteTopicTag(parsed.filterTopic)) {
+      const topicName = String(parsed.filterTopic).trim();
+      const ids = Array.isArray(parsed.matchedCardIds) ? new Set(parsed.matchedCardIds.map(String)) : null;
+      if (ids && ids.size) {
+        const fullDeck = getJapaneseDeck();
+        let tagged = 0;
+        fullDeck.forEach((c) => {
+          if (ids.has(String(c.id)) || ids.has(String(c.num))) {
+            c.tag = topicName;
+            tagged++;
+          }
+        });
+        if (tagged) safeSetItem('nutriai_jp_cards', JSON.stringify(fullDeck));
+      }
+      jpSelectedTopic = topicName;
+      jpDeckIndex = 0;
+      renderJapaneseDeck();
+      extra += `\n\n🔎 Tarjeteros filtrados por tema: "${topicName}".`;
+    }
+    if (parsed?.cards) {
+      const added = addJapaneseCards(parsed.cards);
+      if (added) extra += `\n\n✅ ${added} ficha(s) agregadas a Tango-Cho.`;
+    }
     if (out) out.innerHTML = `<div class="whitespace-pre-line">${esc(reply + extra)}</div>`;
     const hist = trainerHistory(); hist.push({ ts: Date.now(), prompt: text, file: fileName, reply });
     safeSetItem(TRAINER_HIST_KEY, JSON.stringify(hist.slice(-30)));
