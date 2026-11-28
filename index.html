@@ -1245,7 +1245,7 @@
 
   <!-- Modal Configuración de APIs y Modelo -->
   <div id="apiModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-[#121215] border border-zinc-800 rounded-3xl p-5 max-w-md w-full space-y-4">
+    <div class="bg-[#121215] border border-zinc-800 rounded-3xl p-5 max-w-md w-full max-h-[82vh] overflow-y-auto overscroll-contain space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="font-bold text-white text-base">Configuración de APIs e IA</h3>
         <button id="closeModalBtn" aria-label="Cerrar" class="text-zinc-400 hover:text-white text-lg cursor-pointer">✕</button>
@@ -1258,11 +1258,18 @@
         <div>
           <label class="block text-xs text-sky-400 mb-1 font-semibold">Modelo preferido de Gemini</label>
           <select id="geminiModelSelect" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs text-white font-mono">
-            <option value="gemini-2.5-flash">gemini-2.5-flash (Recomendado)</option>
-            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (Más rápido)</option>
-            <option value="gemini-2.5-pro">gemini-2.5-pro (Más preciso)</option>
-            <option value="gemini-3.5-flash">gemini-3.5-flash</option>
+            <option value="gemini-3.8-flash">gemini-3.8-flash (Gratis / Recomendado)</option>
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Gratis / Rápido)</option>
+            <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (Gratis / Ligero)</option>
+            <option value="gemini-4-hydrogen">gemini-4-hydrogen (Gratis / Nuevo)</option>
+            <option value="gemma-4">gemma-4 (Gratis)</option>
+            <option value="gemini-2.5-flash">gemini-2.5-flash (Legado)</option>
+            <option value="gemini-2.5-pro">gemini-2.5-pro (Legado)</option>
           </select>
+          <label class="flex items-center justify-between gap-2 mt-2.5 bg-zinc-900/90 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-200 cursor-pointer">
+            <span>Automático gratuito (rotar entre modelos gratis si falta cuota)</span>
+            <input type="checkbox" id="geminiFreeOnlyCheck" checked class="rounded bg-zinc-950 border-zinc-700 text-emerald-500 focus:ring-0 cursor-pointer" />
+          </label>
         </div>
         <div>
           <label class="block text-xs text-purple-400 mb-1 font-semibold">Habitica User ID</label>

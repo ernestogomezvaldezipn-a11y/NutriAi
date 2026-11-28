@@ -8,6 +8,7 @@ import {
 } from './storage.js';
 import {
   getApiKey, getGeminiModel, setGeminiModel,
+  isFreeOnlyMode, setFreeOnlyMode,
   profilePromptContext, geminiCall, parseAIJson
 } from './ai.js';
 import { drawHabiticaPixelAvatar } from './avatar.js';
@@ -155,7 +156,7 @@ function switchTab(tab) {
   else if (tab === 'goals') { loadProfileForm(); loadGoalsForm(); loadSettings(); }
   else if (tab === 'command') renderCommand();
 
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.scrollTo(0, 0);
 }
 
 // === SECCIÓN 0: INICIO & PULSO DEL DÍA (5 HITOS) ===
@@ -1602,6 +1603,7 @@ bindClick('homePhraseBtn', () => {
 function openApiModal() {
   $('apiKeyInput').value = localStorage.getItem('nutriai_gemini_key') || '';
   if ($('geminiModelSelect')) $('geminiModelSelect').value = getGeminiModel();
+  if ($('geminiFreeOnlyCheck')) $('geminiFreeOnlyCheck').checked = isFreeOnlyMode();
   const c = getHabCreds();
   $('modalHabUidInput').value = c.uid;
   $('modalHabTokenInput').value = c.token;
@@ -1617,6 +1619,7 @@ bindClick('saveApiKeyBtn', () => {
   const k = $('apiKeyInput').value.trim();
   if (k) safeSetItem('nutriai_gemini_key', k); else localStorage.removeItem('nutriai_gemini_key');
   if ($('geminiModelSelect')) setGeminiModel($('geminiModelSelect').value);
+  if ($('geminiFreeOnlyCheck')) setFreeOnlyMode(!!$('geminiFreeOnlyCheck').checked);
   const uid = $('modalHabUidInput').value.trim(), tok = $('modalHabTokenInput').value.trim();
   if (uid) safeSetItem('nutriai_hab_uid', uid); else localStorage.removeItem('nutriai_hab_uid');
   if (tok) safeSetItem('nutriai_hab_token', tok); else localStorage.removeItem('nutriai_hab_token');

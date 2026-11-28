@@ -1,5 +1,5 @@
-const CACHE_NAME = 'nutriai-v4-offline-v1';
-const CDN_CACHE = 'nutriai-v4-cdn-v1';
+const CACHE_NAME = 'nutriai-v4-offline-v3';
+const CDN_CACHE = 'nutriai-v4-cdn-v3';
 
 const CORE_ASSETS = [
   './',
@@ -45,7 +45,6 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(event.request.url);
 
-  // Cache trusted CDN resources (Tailwind, Google Fonts, html5-qrcode) for full offline styling
   if (url.origin !== self.location.origin) {
     if (CACHEABLE_CDN_HOSTS.some((h) => url.hostname.includes(h))) {
       event.respondWith(
@@ -67,7 +66,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigation requests: network-first with proper Promise fallback
   if (event.request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request)
@@ -85,7 +83,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Same-origin static assets: stale-while-revalidate
   event.respondWith(
     caches.match(event.request).then((cached) => {
       const fetchPromise = fetch(event.request)
