@@ -1616,7 +1616,7 @@ Rutina actual: ${JSON.stringify(getRoutine())}.
 Fichas actuales en tarjetero (${compactDeck.length} fichas): ${JSON.stringify(compactDeck)}.
 
 Devuelve ÚNICAMENTE JSON válido con esta estructura:
-{"reply": string, "routine": objeto|null, "cards": array|null, "filterTopic": string|null, "matchedCardIds": array|null}
+{"reply": string, "routine": objeto|null, "cards": array|null, "filterTopic": string|null, "matchedCardIds": array|null, "clearTopicFilter": boolean|null}
 Donde "cards" es [{"front": string, "frontSub": string, "back": string, "tag": string}].
 Usuario: ${text || '(revisa el archivo adjunto)'}`;
     const parts = [{ text: prompt + (trainerAttachmentText ? `\n\nArchivo adjunto (${fileName}):\n${trainerAttachmentText}` : '') }];
@@ -1629,24 +1629,40 @@ Usuario: ${text || '(revisa el archivo adjunto)'}`;
       const newR = sanitizeRoutine(parsed.routine);
       if (newR) { safeSetItem('nutriai_weekly_routine', JSON.stringify(newR)); renderRoutineView(); extra += '\n\n✅ Rutina actualizada.'; }
     }
-    if (parsed?.filterTopic && isConcreteTopicTag(parsed.filterTopic)) {
+    if (parsed?.clearTopicFilter) {
+      jpSelectedTopic = '__ALL__';
+      jpDeckIndex = 0;
+      renderJapaneseDeck();
+      extra += '\n\n🗂️ Filtro de tema quitado: mostrando todos los tarjeteros.';
+    } else if (parsed?.filterTopic && isConcreteTopicTag(parsed.filterTopic)) {
       const topicName = String(parsed.filterTopic).trim();
-      const ids = Array.isArray(parsed.matchedCardIds) ? new Set(parsed.matchedCardIds.map(String)) : null;
-      if (ids && ids.size) {
-        const fullDeck = getJapaneseDeck();
-        let tagged = 0;
+      const fullDeck = getJapaneseDeck();
+      const ids = Array.isArray(parsed.matchedCardIds) ? new Set(parsed.matchedCardIds.map(String)) : new Set();
+      let tagged = 0;
+      if (ids.size) {
         fullDeck.forEach((c) => {
           if (ids.has(String(c.id)) || ids.has(String(c.num))) {
             c.tag = topicName;
             tagged++;
           }
         });
-        if (tagged) safeSetItem('nutriai_jp_cards', JSON.stringify(fullDeck));
+      } else {
+        // Respaldo: buscar coincidencias por palabra clave del tema en las fichas existentes
+        const kw = topicName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        fullDeck.forEach((c) => {
+          const hay = `${c.front} ${c.frontSub} ${c.back} ${c.tag}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+          if (hay.includes(kw)) {
+            c.tag = topicName;
+            tagged++;
+          }
+        });
       }
+      if (tagged) safeSetItem('nutriai_jp_cards', JSON.stringify(fullDeck));
       jpSelectedTopic = topicName;
       jpDeckIndex = 0;
       renderJapaneseDeck();
-      extra += `\n\n🔎 Tarjeteros filtrados por tema: "${topicName}".`;
+      const filteredCount = getJapaneseDeck().filter((c) => String(c.tag || '').trim() === topicName).length;
+      extra += `\n\n🔎 Tarjeteros filtrados por "${topicName}" (${filteredCount} ficha${filteredCount === 1 ? '' : 's'}).`;
     }
     if (parsed?.cards) {
       const added = addJapaneseCards(parsed.cards);
