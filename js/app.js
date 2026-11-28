@@ -923,14 +923,11 @@ function getJapaneseDeck() {
 }
 
 function syncJpTopicSelect(allCards) {
-  const sel = $('jpTopicFilter'); if (!sel) return;
-  // Solo se agregan como temas filtrables los temas concretos (no "General" ni vacíos),
-  // de modo que las fichas sin tema concreto aparezcan siempre en "Todos los temas".
-  const topics = [...new Set(
-    (allCards || [])
-      .map((c) => String(c.tag || '').trim())
-      .filter((t) => isConcreteTopicTag(t))
-  )];
+  const sel = $('jpTopicFilter');
+  const topics = getUserJpTopics();
+  const cntEl = $('jpUserTopicsCount');
+  if (cntEl) cntEl.textContent = String(topics.length);
+  if (!sel) return;
   if (jpSelectedTopic !== '__ALL__' && !topics.includes(jpSelectedTopic)) {
     jpSelectedTopic = '__ALL__';
   }
@@ -1069,7 +1066,8 @@ window.saveJpCardEditor = () => {
   const frontSub = $('jpEditFrontSub').value.trim();
   const backRaw = $('jpEditBack').value.trim();
   const rawTag = $('jpEditTag').value.trim();
-  const tag = isConcreteTopicTag(rawTag) ? rawTag : 'General';
+  const matchedTopic = getUserJpTopics().find((t) => t.toLowerCase() === rawTag.toLowerCase());
+  const tag = matchedTopic || 'General';
   if (!front || !backRaw) { showToast('Escribe al menos el frente y la respuesta'); return; }
   const back = backRaw.replace(/\n/g, '<br>');
   const deck = getJapaneseDeck();
@@ -1122,18 +1120,68 @@ window.restoreDefaultJapaneseCards = () => {
   showToast(`Se restauraron ${missing.length} tarjetas iniciales`);
 };
 
-function isConcreteTopicTag(tag) {
-  const t = String(tag || '').trim();
-  if (!t) return false;
-  return !/^(todos|general|sin tema|varios|all|none)$/i.test(t);
+const JP_TOPICS_KEY = 'nutriai_jp_user_topics';
+
+function getUserJpTopics() {
+  const raw = safeParse(localStorage.getItem(JP_TOPICS_KEY), []);
+  return Array.isArray(raw) ? [...new Set(raw.map((t) => String(t || '').trim()).filter(Boolean))] : [];
 }
 
+function saveUserJpTopics(list) {
+  const clean = [...new Set((Array.isArray(list) ? list : []).map((t) => String(t || '').trim()).filter(Boolean))];
+  safeSetItem(JP_TOPICS_KEY, JSON.stringify(clean));
+  return clean;
+}
+
+window.addUserJpTopic = () => {
+  const name = prompt('Nombre del tema que quieres agregar:');
+  const clean = String(name || '').trim();
+  if (!clean) return;
+  if (/^(todos|general|sin tema|varios|all|none)$/i.test(clean)) {
+    showToast('Ese nombre está reservado para todos los temas');
+    return;
+  }
+  const topics = saveUserJpTopics([...getUserJpTopics(), clean]);
+  jpSelectedTopic = clean;
+  jpDeckIndex = 0;
+  renderJapaneseDeck();
+  showToast(`Tema "${clean}" agregado (${topics.length} activo${topics.length === 1 ? '' : 's'})`);
+};
+
+window.removeCurrentUserJpTopic = () => {
+  const curTopics = getUserJpTopics();
+  if (!curTopics.length) { showToast('No tienes temas agregados para quitar'); return; }
+  const target = (jpSelectedTopic !== '__ALL__' && curTopics.includes(jpSelectedTopic))
+    ? jpSelectedTopic
+    : curTopics[curTopics.length - 1];
+  if (!confirm(`¿Quitar el tema "${target}" de tu selector?`)) return;
+  const remaining = saveUserJpTopics(curTopics.filter((t) => t !== target));
+  const deck = getJapaneseDeck();
+  let resetCards = 0;
+  deck.forEach((c) => {
+    if (String(c.tag || '').trim() === target) {
+      c.tag = 'General';
+      resetCards++;
+    }
+  });
+  if (resetCards) safeSetItem('nutriai_jp_cards', JSON.stringify(deck));
+  if (jpSelectedTopic === target) {
+    jpSelectedTopic = '__ALL__';
+    jpDeckIndex = 0;
+  }
+  renderJapaneseDeck();
+  showToast(`Tema "${target}" quitado (${remaining.length} restante${remaining.length === 1 ? '' : 's'})`);
+};
+
 function addJapaneseCards(list, forcedTopic) {
-  const deck = getJapaneseDeck(); let added = 0;
+  const deck = getJapaneseDeck();
+  const userTopics = getUserJpTopics();
+  let added = 0;
   (Array.isArray(list) ? list : []).slice(0, 40).forEach((c, i) => {
     if (!c || !String(c.front || '').trim() || !String(c.back || '').trim()) return;
     const rawTag = forcedTopic ? forcedTopic : String(c.tag || '').trim();
-    const finalTag = isConcreteTopicTag(rawTag) ? rawTag : 'General';
+    const matched = userTopics.find((t) => t.toLowerCase() === rawTag.toLowerCase());
+    const finalTag = matched || 'General';
     deck.push(normalizeSrsCard({
       id: 'jp_' + Date.now() + '_' + i,
       num: String(deck.length + 1).padStart(2, '0'),
@@ -1598,6 +1646,7 @@ bindClick('trainerSendBtn', async () => {
   const fileName = trainerAttachmentName || '';
   try {
     const recentHist = getGymHistory().slice(-15);
+    const userTopics = getUserJpTopics();
     const compactDeck = getJapaneseDeck().map((c) => ({
       id: c.id,
       num: c.num,
@@ -1606,18 +1655,19 @@ bindClick('trainerSendBtn', async () => {
       tag: c.tag
     }));
     const prompt = `Entrenador y tutor de estudio para: ${profilePromptContext()}. Responde siempre en español claro.
-Puedes:
-1) Cambiar rutina ("routine") solo si lo piden.
-2) Crear fichas de estudio ("cards") si piden fichas/tarjeteros. REGLA DE TEMAS: si el usuario pide un tema concreto (ej. "Biología", "Inglés", "Química"), pon ese tema exacto en "tag"; si NO pide un tema concreto, pon "tag": "General" para que no cree un tema nuevo y aparezca en todos.
-3) Analizar y filtrar fichas existentes por tema ("filterTopic", "matchedCardIds" y "exclusiveTopic") si el usuario pide analizar/filtrar fichas de un tema entre las existentes (por ejemplo "analiza las que ya tengo y que el único tema aparte de todos sea biología"). Revisa TODAS las fichas en "existingCards" y devuelve en "filterTopic" el nombre del tema (ej. "Biología"), en "matchedCardIds" los "id" de las fichas que pertenecen a ese tema, y pon "exclusiveTopic": true si el usuario pide que ese sea el único tema aparte de todos (así las demás fichas pasan a "General" y no dejan temas extra en el selector).
+REGLAS ESTRICTAS DE TEMAS:
+- Tú NUNCA agregas ni quitas temas del selector de temas. Los únicos temas disponibles son los que el usuario configuró en "userTopics": ${JSON.stringify(userTopics)}.
+- Si el usuario pide analizar y asignar los tarjeteros existentes ("assignments"), revisa TODAS las fichas en "existingCards" y devuelve "assignments": [{"id": string, "topic": string}] usando ÚNICAMENTE un nombre exacto de "userTopics" (o "General" si no corresponde a ninguno).
+- Si el usuario pide crear fichas nuevas ("cards"), pon "tag" solo si coincide con alguno de "userTopics"; de lo contrario usa "General".
 
 Rutina actual: ${JSON.stringify(getRoutine())}.
 Últimas sesiones: ${JSON.stringify(recentHist)}.
+Temas configurados por el usuario: ${JSON.stringify(userTopics)}.
 Fichas actuales en tarjetero (${compactDeck.length} fichas): ${JSON.stringify(compactDeck)}.
 
-Devuelve ÚNICAMENTE JSON válido con esta estructura:
-{"reply": string, "routine": objeto|null, "cards": array|null, "filterTopic": string|null, "matchedCardIds": array|null, "exclusiveTopic": boolean|null, "clearTopicFilter": boolean|null}
-Donde "cards" es [{"front": string, "frontSub": string, "back": string, "tag": string}].
+Devuelve ÚNICAMENTE JSON válido:
+{"reply": string, "routine": objeto|null, "cards": array|null, "assignments": array|null}
+Donde "assignments" es [{"id": string, "topic": string}] y "cards" es [{"front": string, "frontSub": string, "back": string, "tag": string}].
 Usuario: ${text || '(revisa el archivo adjunto)'}`;
     const parts = [{ text: prompt + (trainerAttachmentText ? `\n\nArchivo adjunto (${fileName}):\n${trainerAttachmentText}` : '') }];
     if (trainerAttachmentBase64) parts.push({ inlineData: { mimeType: trainerAttachmentMime, data: trainerAttachmentBase64 } });
@@ -1629,35 +1679,29 @@ Usuario: ${text || '(revisa el archivo adjunto)'}`;
       const newR = sanitizeRoutine(parsed.routine);
       if (newR) { safeSetItem('nutriai_weekly_routine', JSON.stringify(newR)); renderRoutineView(); extra += '\n\n✅ Rutina actualizada.'; }
     }
-    if (parsed?.clearTopicFilter) {
-      jpSelectedTopic = '__ALL__';
-      jpDeckIndex = 0;
-      renderJapaneseDeck();
-      extra += '\n\n🗂️ Filtro de tema quitado: mostrando todos los tarjeteros.';
-    } else if (parsed?.filterTopic && isConcreteTopicTag(parsed.filterTopic)) {
-      const topicName = String(parsed.filterTopic).trim();
+    if (Array.isArray(parsed?.assignments) && parsed.assignments.length) {
       const fullDeck = getJapaneseDeck();
-      const exclusive = !!parsed.exclusiveTopic;
-      const ids = Array.isArray(parsed.matchedCardIds) ? new Set(parsed.matchedCardIds.map(String)) : new Set();
-      const kw = topicName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-      let matchedCount = 0;
+      const allowedMap = new Map(userTopics.map((t) => [t.toLowerCase(), t]));
+      const assignMap = new Map();
+      parsed.assignments.forEach((a) => {
+        if (!a || !a.id) return;
+        const wanted = String(a.topic || '').trim().toLowerCase();
+        const validTopic = allowedMap.get(wanted) || 'General';
+        assignMap.set(String(a.id), validTopic);
+      });
+      let updatedCount = 0;
       fullDeck.forEach((c) => {
-        const hay = `${c.front} ${c.frontSub} ${c.back} ${c.tag}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-        const isMatch = ids.size
-          ? (ids.has(String(c.id)) || ids.has(String(c.num)))
-          : hay.includes(kw);
-        if (isMatch) {
-          c.tag = topicName;
-          matchedCount++;
-        } else if (exclusive) {
-          c.tag = 'General';
+        if (assignMap.has(String(c.id)) || assignMap.has(String(c.num))) {
+          c.tag = assignMap.get(String(c.id)) ?? assignMap.get(String(c.num));
+          updatedCount++;
         }
       });
-      safeSetItem('nutriai_jp_cards', JSON.stringify(fullDeck));
-      jpSelectedTopic = topicName;
-      jpDeckIndex = 0;
-      renderJapaneseDeck();
-      extra += `\n\n🔎 Tarjeteros analizados y filtrados por "${topicName}" (${matchedCount} ficha${matchedCount === 1 ? '' : 's'}${exclusive ? ', único tema activo' : ''}).`;
+      if (updatedCount) {
+        safeSetItem('nutriai_jp_cards', JSON.stringify(fullDeck));
+        jpDeckIndex = 0;
+        renderJapaneseDeck();
+        extra += `\n\n✅ ${updatedCount} tarjetero(s) analizado(s) y asignado(s) a tus temas.`;
+      }
     }
     if (parsed?.cards) {
       const added = addJapaneseCards(parsed.cards);
