@@ -925,15 +925,15 @@ function getJapaneseDeck() {
 function syncJpTopicSelect(allCards) {
   const sel = $('jpTopicFilter');
   const topics = getUserJpTopics();
-  const cntEl = $('jpUserTopicsCount');
-  if (cntEl) cntEl.textContent = String(topics.length);
-  if (!sel) return;
-  if (jpSelectedTopic !== '__ALL__' && !topics.includes(jpSelectedTopic)) {
-    jpSelectedTopic = '__ALL__';
+  if (sel) {
+    if (jpSelectedTopic !== '__ALL__' && !topics.includes(jpSelectedTopic)) {
+      jpSelectedTopic = '__ALL__';
+    }
+    sel.innerHTML = '<option value="__ALL__">Todos los temas</option>' +
+      topics.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+    sel.value = jpSelectedTopic;
   }
-  sel.innerHTML = '<option value="__ALL__">Todos los temas</option>' +
-    topics.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
-  sel.value = jpSelectedTopic;
+  syncTopicQtyInput(allCards);
 }
 
 window.setJpTopicFilter = (topic) => {
@@ -1121,6 +1121,7 @@ window.restoreDefaultJapaneseCards = () => {
 };
 
 const JP_TOPICS_KEY = 'nutriai_jp_user_topics';
+const JP_TOPIC_QTY_KEY = 'nutriai_jp_topic_quantities';
 
 function getUserJpTopics() {
   const raw = safeParse(localStorage.getItem(JP_TOPICS_KEY), []);
@@ -1133,19 +1134,58 @@ function saveUserJpTopics(list) {
   return clean;
 }
 
+function getTopicQtyMap() {
+  const raw = safeParse(localStorage.getItem(JP_TOPIC_QTY_KEY), {});
+  return (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+}
+
+function saveTopicQtyMap(map) {
+  safeSetItem(JP_TOPIC_QTY_KEY, JSON.stringify(map || {}));
+}
+
+function syncTopicQtyInput(allCards) {
+  const qtyEl = $('jpTopicQtyInput'); if (!qtyEl) return;
+  const map = getTopicQtyMap();
+  if (jpSelectedTopic === '__ALL__') {
+    const savedAll = map['__ALL__'];
+    qtyEl.value = String(savedAll !== undefined ? savedAll : (allCards || []).length);
+  } else {
+    const matched = (allCards || []).filter((c) => String(c.tag || '').trim() === jpSelectedTopic).length;
+    const savedT = map[jpSelectedTopic];
+    qtyEl.value = String(savedT !== undefined ? savedT : matched);
+  }
+}
+
+bindEvent('jpTopicQtyInput', 'change', () => {
+  const qtyEl = $('jpTopicQtyInput'); if (!qtyEl) return;
+  const val = Math.max(0, Math.round(Number(qtyEl.value) || 0));
+  qtyEl.value = String(val);
+  const map = getTopicQtyMap();
+  const key = jpSelectedTopic === '__ALL__' ? '__ALL__' : jpSelectedTopic;
+  map[key] = val;
+  saveTopicQtyMap(map);
+  showToast(`Cantidad actualizada a ${val}`);
+});
+
 window.addUserJpTopic = () => {
-  const name = prompt('Nombre del tema que quieres agregar:');
-  const clean = String(name || '').trim();
-  if (!clean) return;
+  const inp = $('jpNewTopicInput');
+  const rawVal = inp ? inp.value : prompt('Nombre del tema que quieres agregar:');
+  const clean = String(rawVal || '').trim();
+  if (!clean) { showToast('Escribe el nombre del tema'); return; }
   if (/^(todos|general|sin tema|varios|all|none)$/i.test(clean)) {
     showToast('Ese nombre está reservado para todos los temas');
     return;
   }
   const topics = saveUserJpTopics([...getUserJpTopics(), clean]);
+  const qtyVal = Math.max(0, Math.round(Number($('jpTopicQtyInput')?.value) || 0));
+  const map = getTopicQtyMap();
+  map[clean] = qtyVal;
+  saveTopicQtyMap(map);
+  if (inp) inp.value = '';
   jpSelectedTopic = clean;
   jpDeckIndex = 0;
   renderJapaneseDeck();
-  showToast(`Tema "${clean}" agregado (${topics.length} activo${topics.length === 1 ? '' : 's'})`);
+  showToast(`Tema "${clean}" agregado (${topics.length} tema${topics.length === 1 ? '' : 's'})`);
 };
 
 window.removeCurrentUserJpTopic = () => {
@@ -1154,8 +1194,11 @@ window.removeCurrentUserJpTopic = () => {
   const target = (jpSelectedTopic !== '__ALL__' && curTopics.includes(jpSelectedTopic))
     ? jpSelectedTopic
     : curTopics[curTopics.length - 1];
-  if (!confirm(`¿Quitar el tema "${target}" de tu selector?`)) return;
+  if (!confirm(`¿Quitar el tema "${target}"?`)) return;
   const remaining = saveUserJpTopics(curTopics.filter((t) => t !== target));
+  const map = getTopicQtyMap();
+  delete map[target];
+  saveTopicQtyMap(map);
   const deck = getJapaneseDeck();
   let resetCards = 0;
   deck.forEach((c) => {

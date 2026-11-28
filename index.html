@@ -810,19 +810,19 @@
             </div>
             <span id="jpDeckCounter" class="text-xs font-bold text-amber-400 bg-amber-500/15 border border-zinc-800/80 px-2.5 py-1 rounded-full shrink-0">1 / 1</span>
           </div>
-          <div class="space-y-1.5">
+          <div class="space-y-2">
             <div class="flex items-center justify-between gap-2">
               <select id="jpTopicFilter" onchange="setJpTopicFilter(this.value)" aria-label="Filtrar por tema" class="flex-1 min-w-0 text-[11px] bg-zinc-900 border border-zinc-700 text-sky-300 px-2.5 py-1.5 rounded-full font-semibold cursor-pointer focus:outline-none focus:border-sky-400 truncate">
                 <option value="__ALL__">Todos los temas</option>
               </select>
               <button type="button" id="jpFilterBtn" onclick="toggleJpFilterMode()" class="shrink-0 text-[11px] bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-3 py-1.5 rounded-full font-semibold cursor-pointer whitespace-nowrap">Solo pendientes</button>
             </div>
-            <div class="flex items-center justify-between gap-2 text-[10px] text-zinc-400 px-0.5">
-              <span>Mis temas: <strong id="jpUserTopicsCount" class="text-sky-300">0</strong></span>
-              <div class="flex items-center gap-2">
-                <button type="button" onclick="addUserJpTopic()" class="text-emerald-400 hover:text-emerald-300 font-bold cursor-pointer">＋ Agregar tema</button>
-                <button type="button" onclick="removeCurrentUserJpTopic()" class="text-rose-400 hover:text-rose-300 font-bold cursor-pointer">− Quitar tema</button>
-              </div>
+            <div class="flex items-center gap-1.5 bg-zinc-900/80 border border-zinc-800/90 rounded-2xl p-2 text-[11px]">
+              <input type="text" id="jpNewTopicInput" placeholder="Nuevo tema..." class="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1 text-xs text-white focus:outline-none focus:border-sky-500" />
+              <label class="text-[10px] text-zinc-400 shrink-0">Cant:</label>
+              <input type="number" id="jpTopicQtyInput" min="0" max="999" value="0" aria-label="Cantidad" class="w-14 bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1 text-xs font-bold text-amber-300 text-center focus:outline-none focus:border-amber-400" />
+              <button type="button" onclick="addUserJpTopic()" class="px-2.5 py-1 rounded-xl bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 font-bold cursor-pointer shrink-0">+ Tema</button>
+              <button type="button" onclick="removeCurrentUserJpTopic()" aria-label="Quitar tema" class="px-2 py-1 rounded-xl bg-rose-500/15 text-rose-300 hover:bg-rose-500/25 font-bold cursor-pointer shrink-0">−</button>
             </div>
           </div>
         </div>
