@@ -811,33 +811,37 @@
             <span id="jpDeckCounter" class="text-xs font-bold text-amber-400 bg-amber-500/15 border border-zinc-800/80 px-2.5 py-1 rounded-full shrink-0">1 / 1</span>
           </div>
           <div class="space-y-2.5">
+            <!-- Menú 1: Seleccionar tema para ver sus tarjeteros -->
             <div class="flex items-center justify-between gap-2">
-              <span id="jpActiveFilterBadge" class="text-[11px] text-sky-300 font-semibold truncate">Todos los tarjeteros</span>
-              <button type="button" onclick="toggleJpTopicsMenu()" class="shrink-0 text-xs bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-100 px-3 py-1.5 rounded-xl font-semibold cursor-pointer flex items-center gap-1.5">
-                <span>📂</span> Temas
+              <select id="jpTopicFilter" onchange="setJpTopicFilter(this.value)" aria-label="Seleccionar tema" class="flex-1 min-w-0 text-xs bg-zinc-900 border border-zinc-700 text-sky-300 px-3 py-2 rounded-xl font-semibold cursor-pointer focus:outline-none focus:border-sky-400 truncate">
+                <option value="__ALL__">Todos los temas</option>
+              </select>
+              <!-- Botón para abrir Menú 2: Agregar / quitar temas y filtrar con IA -->
+              <button type="button" onclick="toggleJpTopicsMenu()" class="shrink-0 text-xs bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-100 px-3 py-2 rounded-xl font-semibold cursor-pointer flex items-center gap-1.5">
+                <span>⚙️</span> Temas
               </button>
             </div>
 
-            <!-- Menú desplegable de temas estilo configuración de APIs -->
+            <!-- Menú 2: Agregar o quitar temas y filtrar con IA (estilo configuración de APIs) -->
             <div id="jpTopicsMenuPanel" class="hidden bg-[#121215] border border-zinc-800/90 rounded-3xl p-4 space-y-4 shadow-lg">
               <div class="flex items-center justify-between gap-2">
                 <div>
-                  <h4 class="text-sm font-bold text-white">Configurar Temas</h4>
-                  <p class="text-[11px] text-zinc-400">Agrega o quita los temas que quieras; lo que no coincida se queda en todos</p>
+                  <h4 class="text-sm font-bold text-white">Agregar / Quitar Temas</h4>
+                  <p class="text-[11px] text-zinc-400">Define tus temas y deja que la IA filtre los tarjeteros (lo que no coincida va a Todos)</p>
                 </div>
                 <button type="button" onclick="toggleJpTopicsMenu(false)" class="px-3 py-1.5 rounded-xl bg-zinc-800 text-zinc-300 hover:text-white text-xs font-semibold cursor-pointer">Cerrar</button>
               </div>
 
               <div class="space-y-2">
-                <label class="block text-xs text-emerald-400 font-semibold">Nombre del tema</label>
+                <label class="block text-xs text-emerald-400 font-semibold">Nuevo tema</label>
                 <div class="flex gap-2">
-                  <input type="text" id="jpMenuNewTopicInput" placeholder="Ej: Biología, Química..." class="flex-1 min-w-0 bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-emerald-500" />
+                  <input type="text" id="jpMenuNewTopicInput" placeholder="Ej: Biología, Historia..." class="flex-1 min-w-0 bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-emerald-500" />
                   <button type="button" onclick="addTopicFromMenu()" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs cursor-pointer shrink-0">+ Agregar</button>
                 </div>
               </div>
 
               <div class="pt-2 border-t border-zinc-800/80 space-y-2">
-                <div class="text-xs text-zinc-400 font-semibold">Temas agregados</div>
+                <div class="text-xs text-zinc-400 font-semibold">Tus temas</div>
                 <div id="jpMenuTopicsList" class="space-y-2"></div>
               </div>
 

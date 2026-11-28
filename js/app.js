@@ -923,15 +923,15 @@ function getJapaneseDeck() {
 }
 
 function syncJpTopicSelect() {
+  const sel = $('jpTopicFilter');
   const topics = getUserJpTopics();
   if (jpSelectedTopic !== '__ALL__' && !topics.includes(jpSelectedTopic)) {
     jpSelectedTopic = '__ALL__';
   }
-  const badge = $('jpActiveFilterBadge');
-  if (badge) {
-    badge.textContent = jpSelectedTopic === '__ALL__'
-      ? `Todos los tarjeteros (${topics.length} tema${topics.length === 1 ? '' : 's'})`
-      : `Tema: ${jpSelectedTopic}`;
+  if (sel) {
+    sel.innerHTML = '<option value="__ALL__">Todos los temas</option>' +
+      topics.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+    sel.value = jpSelectedTopic;
   }
 }
 
