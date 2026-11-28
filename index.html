@@ -810,43 +810,42 @@
             </div>
             <span id="jpDeckCounter" class="text-xs font-bold text-amber-400 bg-amber-500/15 border border-zinc-800/80 px-2.5 py-1 rounded-full shrink-0">1 / 1</span>
           </div>
-          <div class="space-y-2">
+          <div class="space-y-2.5">
             <div class="flex items-center justify-between gap-2">
-              <select id="jpTopicFilter" onchange="setJpTopicFilter(this.value)" aria-label="Filtrar por tema" class="flex-1 min-w-0 text-[11px] bg-zinc-900 border border-zinc-700 text-sky-300 px-2.5 py-1.5 rounded-full font-semibold cursor-pointer focus:outline-none focus:border-sky-400 truncate">
-                <option value="__ALL__">Todos los temas</option>
-              </select>
-              <button type="button" onclick="toggleJpTopicsMenu()" class="shrink-0 text-[11px] bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 px-2.5 py-1.5 rounded-full font-bold cursor-pointer whitespace-nowrap">⚙️ Temas</button>
-              <button type="button" id="jpFilterBtn" onclick="toggleJpFilterMode()" class="shrink-0 text-[11px] bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-2.5 py-1.5 rounded-full font-semibold cursor-pointer whitespace-nowrap">Solo pendientes</button>
+              <span id="jpActiveFilterBadge" class="text-[11px] text-sky-300 font-semibold truncate">Todos los tarjeteros</span>
+              <button type="button" onclick="toggleJpTopicsMenu()" class="shrink-0 text-xs bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-100 px-3 py-1.5 rounded-xl font-semibold cursor-pointer flex items-center gap-1.5">
+                <span>📂</span> Temas
+              </button>
             </div>
 
-            <!-- Menú de Temas estilo panel de configuración de APIs -->
-            <div id="jpTopicsMenuPanel" class="hidden bg-zinc-900/95 border border-zinc-800 rounded-3xl p-4 space-y-3.5 shadow-sm">
+            <!-- Menú desplegable de temas estilo configuración de APIs -->
+            <div id="jpTopicsMenuPanel" class="hidden bg-[#121215] border border-zinc-800/90 rounded-3xl p-4 space-y-4 shadow-lg">
               <div class="flex items-center justify-between gap-2">
                 <div>
-                  <h4 class="text-xs font-extrabold text-sky-300">Administrar Temas de Tarjeteros</h4>
-                  <p class="text-[10px] text-zinc-400">Agrega o quita temas; lo que no coincida queda en Todos</p>
+                  <h4 class="text-sm font-bold text-white">Configurar Temas</h4>
+                  <p class="text-[11px] text-zinc-400">Agrega o quita los temas que quieras; lo que no coincida se queda en todos</p>
                 </div>
-                <button type="button" onclick="toggleJpTopicsMenu(false)" class="px-2.5 py-1 rounded-xl bg-zinc-800 text-zinc-300 hover:text-white text-[10px] font-bold cursor-pointer">✕ Cerrar</button>
+                <button type="button" onclick="toggleJpTopicsMenu(false)" class="px-3 py-1.5 rounded-xl bg-zinc-800 text-zinc-300 hover:text-white text-xs font-semibold cursor-pointer">Cerrar</button>
               </div>
 
               <div class="space-y-2">
-                <label class="block text-[11px] text-emerald-400 font-semibold">Agregar nuevo tema</label>
+                <label class="block text-xs text-emerald-400 font-semibold">Nombre del tema</label>
                 <div class="flex gap-2">
-                  <input type="text" id="jpMenuNewTopicInput" placeholder="Ej: Biología, Historia..." class="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500" />
-                  <button type="button" onclick="addTopicFromMenu()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs cursor-pointer shrink-0">+ Agregar</button>
+                  <input type="text" id="jpMenuNewTopicInput" placeholder="Ej: Biología, Química..." class="flex-1 min-w-0 bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-emerald-500" />
+                  <button type="button" onclick="addTopicFromMenu()" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs cursor-pointer shrink-0">+ Agregar</button>
                 </div>
               </div>
 
-              <div class="space-y-1.5 pt-2 border-t border-zinc-800/80">
-                <div class="text-[11px] text-zinc-400 font-semibold">Temas activos (toca Quitar para eliminar)</div>
-                <div id="jpMenuTopicsList" class="space-y-1.5"></div>
+              <div class="pt-2 border-t border-zinc-800/80 space-y-2">
+                <div class="text-xs text-zinc-400 font-semibold">Temas agregados</div>
+                <div id="jpMenuTopicsList" class="space-y-2"></div>
               </div>
 
               <div class="flex gap-2 pt-2 border-t border-zinc-800/80">
-                <button type="button" id="jpSortWithAiBtn" onclick="sortJapaneseCardsWithTopicsAI()" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs cursor-pointer active:scale-95">✨ Ordenar tarjeteros con IA</button>
-                <button type="button" onclick="toggleJpTopicsMenu(false)" class="py-2.5 px-3.5 rounded-xl bg-zinc-800 text-zinc-300 font-semibold text-xs cursor-pointer">Listo</button>
+                <button type="button" id="jpSortWithAiBtn" onclick="sortJapaneseCardsWithTopicsAI()" class="flex-1 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs cursor-pointer active:scale-95">✨ Filtrar tarjeteros con IA</button>
+                <button type="button" onclick="toggleJpTopicsMenu(false)" class="py-3 px-4 rounded-2xl bg-zinc-800 text-zinc-300 font-semibold text-xs cursor-pointer">Listo</button>
               </div>
-              <div id="jpTopicSortStatus" class="hidden text-[11px] text-sky-300 bg-zinc-950 border border-zinc-800 rounded-xl p-2.5"></div>
+              <div id="jpTopicSortStatus" class="hidden text-xs text-emerald-300 bg-zinc-900 border border-zinc-800 rounded-xl p-2.5"></div>
             </div>
           </div>
         </div>

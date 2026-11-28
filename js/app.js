@@ -923,15 +923,16 @@ function getJapaneseDeck() {
 }
 
 function syncJpTopicSelect() {
-  const sel = $('jpTopicFilter');
   const topics = getUserJpTopics();
-  if (!sel) return;
   if (jpSelectedTopic !== '__ALL__' && !topics.includes(jpSelectedTopic)) {
     jpSelectedTopic = '__ALL__';
   }
-  sel.innerHTML = '<option value="__ALL__">Todos los temas</option>' +
-    topics.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
-  sel.value = jpSelectedTopic;
+  const badge = $('jpActiveFilterBadge');
+  if (badge) {
+    badge.textContent = jpSelectedTopic === '__ALL__'
+      ? `Todos los tarjeteros (${topics.length} tema${topics.length === 1 ? '' : 's'})`
+      : `Tema: ${jpSelectedTopic}`;
+  }
 }
 
 window.setJpTopicFilter = (topic) => {
@@ -970,7 +971,7 @@ function calcSrsPreview(card, quality) {
 
 function renderJapaneseDeck() {
   const all = getJapaneseDeck();
-  syncJpTopicSelect(all);
+  syncJpTopicSelect();
   const topicPool = jpSelectedTopic === '__ALL__'
     ? all
     : all.filter((c) => String(c.tag || 'Vocabulario').trim() === jpSelectedTopic);
