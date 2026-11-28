@@ -1600,16 +1600,6 @@ bindClick('homePhraseBtn', () => {
   updateDynamicMotivationalPhrase(true);
 });
 
-function lockBackgroundForModal() {
-  document.documentElement.style.overflow = 'hidden';
-  document.body.style.overflow = 'hidden';
-}
-
-function unlockBackgroundFromModal() {
-  document.documentElement.style.overflow = '';
-  document.body.style.overflow = '';
-}
-
 function openApiModal() {
   $('apiKeyInput').value = localStorage.getItem('nutriai_gemini_key') || '';
   if ($('geminiModelSelect')) $('geminiModelSelect').value = getGeminiModel();
@@ -1620,16 +1610,17 @@ function openApiModal() {
   const modal = $('apiModal');
   modal.classList.remove('hidden');
   modal.scrollTop = 0;
-  lockBackgroundForModal();
 }
 
 function closeApiModal() {
   const modal = $('apiModal');
   if (modal && !modal.classList.contains('hidden')) {
     modal.classList.add('hidden');
-    unlockBackgroundFromModal();
   }
 }
+
+window.openApiModal = openApiModal;
+window.closeApiModal = closeApiModal;
 
 // En iOS Safari, scrollIntoView al enfocar dentro de un modal fijo puede empujar el contenedor
 // hacia arriba detrás de la Dynamic Island y causar rebotes; dejamos que el usuario desplace el modal.
