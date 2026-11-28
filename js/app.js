@@ -22,8 +22,7 @@ let selectedMealType = 'Desayuno';
 let editingMealId = null;
 let selectedRoutineDay = todayName();
 let selectedHabSubTab = 'dailys';
-let uploadedImageBase64 = null;
-let uploadedImageMime = null;
+let uploadedImages = []; // [{ base64, mime, dataUrl }]
 let trainerAttachmentBase64 = null;
 let trainerAttachmentMime = null;
 let trainerAttachmentName = null;
@@ -593,19 +592,23 @@ async function stopBarcodeScanner() {
 let analysisSeq = 0;
 async function analyzeFoodWithAI() {
   const promptText = $('aiPromptInput')?.value.trim();
-  const imgB64 = uploadedImageBase64, imgMime = uploadedImageMime;
-  if (!promptText && !imgB64) { showToast('Describe tu comida o sube una foto'); return; }
+  const imgs = uploadedImages.slice();
+  if (!promptText && !imgs.length) { showToast('Describe tu comida o sube una o más fotos'); return; }
   const btn = $('analyzeBtn');
   if (btn?.dataset.busy === '1') return;
   const seq = ++analysisSeq;
   if (btn) { btn.dataset.busy = '1'; btn.classList.add('opacity-60'); }
   const fb = $('aiFeedback');
   fb.className = 'text-xs rounded-xl p-2.5 bg-zinc-900 text-emerald-300 border border-zinc-800/80';
-  fb.textContent = 'Analizando nutrientes con Gemini...';
+  fb.textContent = imgs.length > 1
+    ? `Analizando ${imgs.length} fotos en conjunto con Gemini...`
+    : 'Analizando nutrientes con Gemini...';
   fb.classList.remove('hidden');
   try {
-    const parts = [{ text: `Analiza este alimento/platillo y devuelve ÚNICAMENTE un JSON válido con las claves: {"name": string, "portion": string, "calories": number, "protein": number, "carbs": number, "fat": number, "fiber": number, "ingredients": [{"name": string, "amount": string, "calories": number, "protein": number, "carbs": number, "fat": number, "fiber": number}]}. En "ingredients" desglosa cada ingrediente con su cantidad estimada; los totales de arriba deben ser la suma de los ingredientes. Texto: ${promptText || 'Analiza la imagen adjunta'}` }];
-    if (imgB64) parts.push({ inlineData: { mimeType: imgMime || 'image/jpeg', data: imgB64 } });
+    const parts = [{ text: `Analiza este alimento/platillo (pueden venir varias fotos de distintos ángulos, porciones o etiquetas de la misma comida) y devuelve ÚNICAMENTE un JSON válido con las claves: {"name": string, "portion": string, "calories": number, "protein": number, "carbs": number, "fat": number, "fiber": number, "ingredients": [{"name": string, "amount": string, "calories": number, "protein": number, "carbs": number, "fat": number, "fiber": number}]}. En "ingredients" desglosa cada ingrediente con su cantidad estimada; los totales de arriba deben ser la suma de los ingredientes. Texto: ${promptText || 'Analiza las imágenes adjuntas como parte de la comida'}` }];
+    imgs.forEach((im) => {
+      if (im?.base64) parts.push({ inlineData: { mimeType: im.mime || 'image/jpeg', data: im.base64 } });
+    });
     const raw = await geminiCall(parts, { json: true });
     if (seq !== analysisSeq) return;
     const parsed = parseAIJson(raw);
@@ -1882,12 +1885,45 @@ function fileToResizedDataUrl(file, maxSide = 1280, quality = 0.85) {
   });
 }
 
+function renderFoodImagePreviews() {
+  const container = $('imagePreviewContainer');
+  const grid = $('imagePreviewGrid');
+  const lbl = $('imageCountLabel');
+  if (!container || !grid) return;
+  if (!uploadedImages.length) {
+    container.classList.add('hidden');
+    grid.innerHTML = '';
+    if ($('photoBtnLabel')) $('photoBtnLabel').textContent = 'Subir Foto';
+    return;
+  }
+  container.classList.remove('hidden');
+  if (lbl) {
+    lbl.textContent = uploadedImages.length === 1
+      ? '1 foto lista'
+      : `${uploadedImages.length} fotos listas`;
+  }
+  if ($('photoBtnLabel')) {
+    $('photoBtnLabel').textContent = uploadedImages.length === 1
+      ? '1 foto (añadir más)'
+      : `${uploadedImages.length} fotos listas`;
+  }
+  grid.innerHTML = uploadedImages.map((im, idx) => `
+    <div class="relative rounded-xl overflow-hidden border border-zinc-800 bg-zinc-950 aspect-[4/3]">
+      <img src="${im.dataUrl}" alt="Foto ${idx + 1}" class="w-full h-full object-cover" />
+      <button type="button" onclick="removeFoodImageAt(${idx})" aria-label="Quitar foto ${idx + 1}" class="absolute top-1.5 right-1.5 bg-black/80 text-white rounded-full w-6 h-6 flex items-center justify-center text-[11px] font-bold cursor-pointer">✕</button>
+    </div>
+  `).join('');
+}
+
+window.removeFoodImageAt = (idx) => {
+  uploadedImages.splice(idx, 1);
+  renderFoodImagePreviews();
+};
+
 function clearFoodImage() {
-  uploadedImageBase64 = null; uploadedImageMime = null;
-  if ($('imagePreview')) $('imagePreview').src = '';
-  $('imagePreviewContainer')?.classList.add('hidden');
+  uploadedImages = [];
   if ($('foodImageInput')) $('foodImageInput').value = '';
-  if ($('photoBtnLabel')) $('photoBtnLabel').textContent = 'Subir Foto';
+  renderFoodImagePreviews();
 }
 
 function clearAnalysisInputs() {
@@ -1916,14 +1952,23 @@ function fillFoodForm(o) {
 }
 
 $('foodImageInput')?.addEventListener('change', async (e) => {
-  const file = e.target.files[0]; if (!file) return;
+  const files = Array.from(e.target.files || []);
+  if (!files.length) return;
+  const room = Math.max(0, 6 - uploadedImages.length);
+  if (!room) { showToast('Máximo 6 fotos por análisis'); e.target.value = ''; return; }
   try {
-    const dataUrl = await fileToResizedDataUrl(file, 1280, 0.85);
-    uploadedImageBase64 = dataUrl.split(',')[1]; uploadedImageMime = 'image/jpeg';
-    $('imagePreview').src = dataUrl;
-    $('imagePreviewContainer').classList.remove('hidden');
-    $('photoBtnLabel').textContent = 'Cambiar foto';
-  } catch (err) { showToast(err.message || 'No se pudo cargar la foto'); }
+    for (const file of files.slice(0, room)) {
+      const dataUrl = await fileToResizedDataUrl(file, 1280, 0.85);
+      uploadedImages.push({
+        base64: dataUrl.split(',')[1],
+        mime: 'image/jpeg',
+        dataUrl
+      });
+    }
+    if (files.length > room) showToast(`Se agregaron ${room} fotos (límite 6 por análisis)`);
+    renderFoodImagePreviews();
+  } catch (err) { showToast(err.message || 'No se pudo cargar una de las fotos'); }
+  finally { e.target.value = ''; }
 });
 bindClick('clearImageBtn', clearFoodImage);
 bindClick('analyzeBtn', analyzeFoodWithAI);
