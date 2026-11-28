@@ -1600,6 +1600,26 @@ bindClick('homePhraseBtn', () => {
   updateDynamicMotivationalPhrase(true);
 });
 
+let savedBgScrollY = 0;
+
+function lockBackgroundForModal() {
+  savedBgScrollY = window.scrollY || window.pageYOffset || 0;
+  document.body.style.position = 'fixed';
+  document.body.style.top = `-${savedBgScrollY}px`;
+  document.body.style.left = '0';
+  document.body.style.right = '0';
+  document.body.style.width = '100%';
+}
+
+function unlockBackgroundFromModal() {
+  document.body.style.position = '';
+  document.body.style.top = '';
+  document.body.style.left = '';
+  document.body.style.right = '';
+  document.body.style.width = '';
+  window.scrollTo(0, savedBgScrollY);
+}
+
 function openApiModal() {
   $('apiKeyInput').value = localStorage.getItem('nutriai_gemini_key') || '';
   if ($('geminiModelSelect')) $('geminiModelSelect').value = getGeminiModel();
@@ -1607,9 +1627,29 @@ function openApiModal() {
   const c = getHabCreds();
   $('modalHabUidInput').value = c.uid;
   $('modalHabTokenInput').value = c.token;
-  $('apiModal').classList.remove('hidden');
+  lockBackgroundForModal();
+  const modal = $('apiModal');
+  modal.classList.remove('hidden');
+  modal.scrollTop = 0;
 }
-function closeApiModal() { $('apiModal')?.classList.add('hidden'); }
+
+function closeApiModal() {
+  const modal = $('apiModal');
+  if (modal && !modal.classList.contains('hidden')) {
+    modal.classList.add('hidden');
+    unlockBackgroundFromModal();
+  }
+}
+
+document.addEventListener('focusin', (e) => {
+  const modal = $('apiModal');
+  if (!modal || modal.classList.contains('hidden')) return;
+  if (modal.contains(e.target)) {
+    setTimeout(() => {
+      try { e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (err) {}
+    }, 250);
+  }
+});
 bindClick('openModalBtn', openApiModal);
 bindClick('closeModalBtn', closeApiModal);
 bindClick('closeModalBtn2', closeApiModal);
