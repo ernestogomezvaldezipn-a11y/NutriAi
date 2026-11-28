@@ -136,6 +136,9 @@ function refreshAiStatus() {
 
 // === NAVEGACIÓN PRINCIPAL ===
 function switchTab(tab) {
+  document.documentElement.style.overflow = '';
+  document.body.style.overflow = '';
+  document.body.style.position = '';
   document.querySelectorAll('.app-section').forEach((el) => el.classList.add('hidden'));
   $(`tab-${tab}`)?.classList.remove('hidden');
 
