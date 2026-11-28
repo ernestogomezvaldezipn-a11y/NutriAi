@@ -1600,24 +1600,14 @@ bindClick('homePhraseBtn', () => {
   updateDynamicMotivationalPhrase(true);
 });
 
-let savedBgScrollY = 0;
-
 function lockBackgroundForModal() {
-  savedBgScrollY = window.scrollY || window.pageYOffset || 0;
-  document.body.style.position = 'fixed';
-  document.body.style.top = `-${savedBgScrollY}px`;
-  document.body.style.left = '0';
-  document.body.style.right = '0';
-  document.body.style.width = '100%';
+  document.documentElement.style.overflow = 'hidden';
+  document.body.style.overflow = 'hidden';
 }
 
 function unlockBackgroundFromModal() {
-  document.body.style.position = '';
-  document.body.style.top = '';
-  document.body.style.left = '';
-  document.body.style.right = '';
-  document.body.style.width = '';
-  window.scrollTo(0, savedBgScrollY);
+  document.documentElement.style.overflow = '';
+  document.body.style.overflow = '';
 }
 
 function openApiModal() {
@@ -1627,10 +1617,10 @@ function openApiModal() {
   const c = getHabCreds();
   $('modalHabUidInput').value = c.uid;
   $('modalHabTokenInput').value = c.token;
-  lockBackgroundForModal();
   const modal = $('apiModal');
   modal.classList.remove('hidden');
   modal.scrollTop = 0;
+  lockBackgroundForModal();
 }
 
 function closeApiModal() {
@@ -1641,15 +1631,8 @@ function closeApiModal() {
   }
 }
 
-document.addEventListener('focusin', (e) => {
-  const modal = $('apiModal');
-  if (!modal || modal.classList.contains('hidden')) return;
-  if (modal.contains(e.target)) {
-    setTimeout(() => {
-      try { e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (err) {}
-    }, 250);
-  }
-});
+// En iOS Safari, scrollIntoView al enfocar dentro de un modal fijo puede empujar el contenedor
+// hacia arriba detrás de la Dynamic Island y causar rebotes; dejamos que el usuario desplace el modal.
 bindClick('openModalBtn', openApiModal);
 bindClick('closeModalBtn', closeApiModal);
 bindClick('closeModalBtn2', closeApiModal);

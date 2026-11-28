@@ -1244,11 +1244,14 @@
   </div>
 
   <!-- Modal Configuración de APIs y Modelo -->
-  <div id="apiModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-start justify-center p-4 pt-6 overflow-y-auto overscroll-contain">
-    <div id="apiModalCard" class="bg-[#121215] border border-zinc-800 rounded-3xl p-5 max-w-md w-full space-y-4 mb-24">
-      <div class="flex items-center justify-between">
-        <h3 class="font-bold text-white text-base">Configuración de APIs e IA</h3>
-        <button id="closeModalBtn" aria-label="Cerrar" class="text-zinc-400 hover:text-white text-lg cursor-pointer">✕</button>
+  <div id="apiModal" class="hidden fixed inset-0 z-[120] bg-black/90 flex items-start justify-center px-4 pb-8 overflow-y-auto overscroll-contain" style="padding-top: calc(env(safe-area-inset-top, 0px) + 64px);">
+    <div id="apiModalCard" class="bg-[#121215] border border-zinc-700/90 rounded-3xl p-5 max-w-md w-full space-y-4 mb-28 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+        <div>
+          <h3 class="font-bold text-white text-base">Configuración de APIs e IA</h3>
+          <p class="text-[10px] text-zinc-400">Desliza dentro de este cuadro si el teclado cubre algún campo</p>
+        </div>
+        <button type="button" id="closeModalBtn" aria-label="Cerrar" class="px-2.5 py-1 rounded-xl bg-zinc-800 text-zinc-200 hover:text-white text-sm font-bold cursor-pointer">✕</button>
       </div>
       <div class="space-y-3">
         <div>

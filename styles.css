@@ -108,3 +108,13 @@ body[data-theme="amber"] .border-emerald-500\/30 {
   border-radius: 1rem;
   object-fit: cover;
 }
+
+#apiModal {
+  -webkit-overflow-scrolling: touch;
+}
+
+#apiModal input,
+#apiModal select {
+  scroll-margin-top: 90px;
+  scroll-margin-bottom: 140px;
+}
