@@ -1109,8 +1109,7 @@ window.openJpCardEditor = (isEdit) => {
     $('jpEditorTitle').textContent = `Editando ficha #${cur.num}`;
     $('jpEditFront').value = cur.front;
     $('jpEditFrontSub').value = cur.frontSub || '';
-    $('jpEditBack').value = cur.back.replace(/<br\s*\/?>/gi, '
-');
+    $('jpEditBack').value = cur.back.replace(/<br\s*\/?>/gi, '\n');
     $('jpEditTag').value = cur.tag || 'Vocabulario';
   } else {
     jpEditingId = null;
@@ -1136,8 +1135,7 @@ window.saveJpCardEditor = () => {
   const matchedTopic = getUserJpTopics().find((t) => t.toLowerCase() === rawTag.toLowerCase());
   const tag = matchedTopic || 'General';
   if (!front || !backRaw) { showToast('Escribe al menos el frente y la respuesta'); return; }
-  const back = backRaw.replace(/
-/g, '<br>');
+  const back = backRaw.replace(/\n/g, '<br>');
   const deck = getJapaneseDeck();
 
   if (jpEditingId) {
