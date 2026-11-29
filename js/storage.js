@@ -259,3 +259,58 @@ export function migrateLegacyExImages() {
     });
   } catch (e) {}
 }
+
+// === Almacenamiento centralizado de Tarjeteros (Tango-Cho) y Temas ===
+export const JP_CARDS_KEY = 'nutriai_jp_cards';
+export const JP_TOPICS_KEY = 'nutriai_jp_user_topics';
+export const JP_BACKUP_META_KEY = 'nutriai_last_backup_ts';
+
+export function normalizeSrsCard(c, idx = 0) {
+  return {
+    id: c.id || ('jp_' + idx),
+    num: c.num || String(idx + 1).padStart(2, '0'),
+    front: String(c.front || ''),
+    frontSub: String(c.frontSub || ''),
+    back: String(c.back || ''),
+    tag: String(c.tag || 'Vocabulario'),
+    interval: Number(c.interval) || 0,
+    ease: Number(c.ease) || 2.5,
+    reps: Number(c.reps) || 0,
+    nextReview: Number(c.nextReview) || 0
+  };
+}
+
+export function loadJapaneseCards() {
+  const raw = localStorage.getItem(JP_CARDS_KEY);
+  if (!raw) {
+    safeSetItem(JP_CARDS_KEY, JSON.stringify(defaultJapaneseCards));
+    return defaultJapaneseCards.map((c, i) => normalizeSrsCard(c, i));
+  }
+  const parsed = safeParse(raw, defaultJapaneseCards);
+  return (Array.isArray(parsed) ? parsed : defaultJapaneseCards).map((c, i) => normalizeSrsCard(c, i));
+}
+
+export function saveJapaneseCards(list) {
+  const clean = (Array.isArray(list) ? list : []).map((c, i) => normalizeSrsCard(c, i));
+  safeSetItem(JP_CARDS_KEY, JSON.stringify(clean));
+  return clean;
+}
+
+export function loadUserJpTopics() {
+  const raw = safeParse(localStorage.getItem(JP_TOPICS_KEY), []);
+  return Array.isArray(raw) ? [...new Set(raw.map((t) => String(t || '').trim()).filter(Boolean))] : [];
+}
+
+export function saveUserJpTopics(list) {
+  const clean = [...new Set((Array.isArray(list) ? list : []).map((t) => String(t || '').trim()).filter(Boolean))];
+  safeSetItem(JP_TOPICS_KEY, JSON.stringify(clean));
+  return clean;
+}
+
+export function getLastBackupTs() {
+  return Number(localStorage.getItem(JP_BACKUP_META_KEY)) || 0;
+}
+
+export function recordBackupTs(ts = Date.now()) {
+  safeSetItem(JP_BACKUP_META_KEY, String(ts));
+}

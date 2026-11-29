@@ -4,7 +4,9 @@ import {
   setQuotaWarningHandler, getProfile, saveProfile, getGoals, getLogs, saveLogs,
   getFavorites, getWeightLog, saveWeightLog, getRoutine,
   getGymHistory, saveGymHistory, calcE1RM,
-  idbGetExImage, idbSetExImage, migrateLegacyExImages
+  idbGetExImage, idbSetExImage, migrateLegacyExImages,
+  normalizeSrsCard, loadJapaneseCards, saveJapaneseCards,
+  loadUserJpTopics, saveUserJpTopics, getLastBackupTs, recordBackupTs
 } from './storage.js';
 import {
   getApiKey, getGeminiModel, setGeminiModel,
@@ -170,7 +172,7 @@ function switchTab(tab) {
   else if (tab === 'workout') renderRoutineView();
   else if (tab === 'habitica') initHabiticaTab();
   else if (tab === 'study') renderJapaneseDeck();
-  else if (tab === 'goals') { loadProfileForm(); loadGoalsForm(); loadSettings(); }
+  else if (tab === 'goals') { loadProfileForm(); loadGoalsForm(); loadSettings(); renderBackupReminder(); }
   else if (tab === 'command') renderCommand();
   else if (tab === 'apis') loadApiForm();
 
@@ -371,7 +373,16 @@ function renderDashboard() {
   $('calRemaining').textContent = Math.round(remaining).toLocaleString();
 
   const calRing = $('calRing');
-  if (calRing) calRing.style.strokeDashoffset = 314.16 - (pct / 100) * 314.16;
+  const calWrap = $('calRingWrap');
+  const metCalGoal = t.kcal >= goals.calories && goals.calories > 0;
+  if (calRing) {
+    calRing.style.strokeDashoffset = 314.16 - (pct / 100) * 314.16;
+    calRing.style.stroke = metCalGoal ? '#34d399' : '#10b981';
+  }
+  if (calWrap) {
+    calWrap.classList.toggle('ring-2', metCalGoal);
+    calWrap.classList.toggle('ring-emerald-400/70', metCalGoal);
+  }
 
   $('proConsumed').textContent = Math.round(t.protein);
   $('proGoal').textContent = goals.protein;
@@ -446,6 +457,7 @@ function renderDashboard() {
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
                 <span class="font-bold text-white">${Math.round(Number(m.calories) || 0)} kcal</span>
+                ${currentDate !== localDateKey() ? `<button onclick="event.stopPropagation(); copyMealToToday('${esc(m.id)}')" aria-label="Copiar a hoy" title="Copiar a hoy" class="text-zinc-400 hover:text-emerald-400 px-1 cursor-pointer">📥</button>` : ''}
                 <button onclick="event.stopPropagation(); editMeal('${esc(m.id)}')" aria-label="Editar comida" title="Editar" class="text-zinc-400 hover:text-amber-300 px-1 cursor-pointer">✏️</button>
                 <span id="mealChev_${esc(m.id)}" class="text-zinc-500 text-[10px]">${open ? '▲' : '▼'}</span>
                 <button onclick="event.stopPropagation(); deleteMeal('${esc(m.id)}')" aria-label="Eliminar comida" class="text-zinc-500 hover:text-red-400 font-bold px-1 cursor-pointer">✕</button>
@@ -457,6 +469,26 @@ function renderDashboard() {
       </div>`;
   }).join('');
 }
+
+window.copyMealToToday = function(id) {
+  const srcMeals = (getLogs()[currentDate] || {}).meals || [];
+  const found = srcMeals.find((x) => x.id === id);
+  if (!found) return;
+  const todayKey = localDateKey();
+  const logs = getLogs();
+  if (!logs[todayKey]) logs[todayKey] = { meals: [], water: 0 };
+  if (!Array.isArray(logs[todayKey].meals)) logs[todayKey].meals = [];
+  const nowTs = Date.now();
+  logs[todayKey].meals.push({
+    ...found,
+    id: 'm_' + nowTs + '_' + Math.random().toString(36).slice(2, 6),
+    type: inferMealTypeByHour(nowTs),
+    ingredients: Array.isArray(found.ingredients) ? found.ingredients.map((x) => ({ ...x })) : [],
+    ts: nowTs
+  });
+  saveLogs(logs);
+  showToast(`📥 "${found.name}" copiada a Hoy (${formatMealTime(nowTs)})`);
+};
 
 window.editMeal = function(id) {
   const meals = (getLogs()[currentDate] || {}).meals || [];
@@ -947,30 +979,28 @@ window.speakFlashcard = () => {
   speakText(front, 'en-US');
 };
 
-function normalizeSrsCard(c, idx) {
-  return {
-    id: c.id || ('jp_' + idx),
-    num: c.num || String(idx + 1).padStart(2, '0'),
-    front: String(c.front || ''),
-    frontSub: String(c.frontSub || ''),
-    back: String(c.back || ''),
-    tag: String(c.tag || 'Vocabulario'),
-    interval: Number(c.interval) || 0,
-    ease: Number(c.ease) || 2.5,
-    reps: Number(c.reps) || 0,
-    nextReview: Number(c.nextReview) || 0
-  };
+function getJapaneseDeck() {
+  return loadJapaneseCards();
 }
 
-function getJapaneseDeck() {
-  const raw = localStorage.getItem('nutriai_jp_cards');
-  if (!raw) {
-    safeSetItem('nutriai_jp_cards', JSON.stringify(defaultJapaneseCards));
-    return defaultJapaneseCards.map(normalizeSrsCard);
-  }
-  const parsed = safeParse(raw, defaultJapaneseCards);
-  return (Array.isArray(parsed) ? parsed : defaultJapaneseCards).map(normalizeSrsCard);
+function getUserJpTopics() {
+  return loadUserJpTopics();
 }
+
+let jpExpressMode = false;
+
+window.startExpressReview = function() {
+  jpExpressMode = !jpExpressMode;
+  jpDeckIndex = 0;
+  const btn = $('jpExpressBtn');
+  if (btn) {
+    btn.className = jpExpressMode
+      ? 'text-[10px] bg-amber-400 text-zinc-950 px-2.5 py-1 rounded-full font-extrabold cursor-pointer'
+      : 'text-[10px] bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 px-2.5 py-1 rounded-full font-bold cursor-pointer';
+  }
+  renderJapaneseDeck();
+  showToast(jpExpressMode ? '⚡ Modo repaso exprés activado' : 'Mostrando todas las tarjetas del tema');
+};
 
 function syncJpTopicSelect() {
   const sel = $('jpTopicFilter');
@@ -993,9 +1023,13 @@ window.setJpTopicFilter = (topic) => {
 
 function getVisibleJapaneseCards() {
   const all = getJapaneseDeck();
-  if (jpSelectedTopic === '__ALL__') return all;
-  const pool = all.filter((c) => String(c.tag || 'General').trim() === jpSelectedTopic);
-  return pool.length ? pool : all;
+  let pool = jpSelectedTopic === '__ALL__'
+    ? all
+    : all.filter((c) => String(c.tag || 'General').trim() === jpSelectedTopic);
+  if (!pool.length) pool = all;
+  if (!jpExpressMode) return pool;
+  const due = pool.filter((c) => (c.nextReview || 0) <= Date.now());
+  return due.length ? due : pool;
 }
 
 function calcSrsPreview(card, quality) {
@@ -1009,6 +1043,7 @@ function calcSrsPreview(card, quality) {
 
 function renderJapaneseDeck() {
   syncJpTopicSelect();
+  renderEnglishQuickNotes();
   const deck = getVisibleJapaneseCards();
   if (jpDeckIndex >= deck.length) jpDeckIndex = 0;
   const card = deck[jpDeckIndex];
@@ -1054,7 +1089,7 @@ window.rateJapaneseCard = (quality) => {
   if (idx >= 0) {
     const next = calcSrsPreview(all[idx], quality);
     all[idx] = { ...all[idx], ...next, nextReview: Date.now() + next.interval * 24 * 60 * 60 * 1000 };
-    safeSetItem('nutriai_jp_cards', JSON.stringify(all));
+    saveJapaneseCards(all);
     showToast(next.interval === 0 ? 'Repasarás esta ficha hoy mismo' : `Próximo repaso en ${next.interval} día(s)`);
   }
   jpDeckIndex = (jpDeckIndex + 1) % Math.max(1, getVisibleJapaneseCards().length);
@@ -1074,7 +1109,8 @@ window.openJpCardEditor = (isEdit) => {
     $('jpEditorTitle').textContent = `Editando ficha #${cur.num}`;
     $('jpEditFront').value = cur.front;
     $('jpEditFrontSub').value = cur.frontSub || '';
-    $('jpEditBack').value = cur.back.replace(/<br\s*\/?>/gi, '\n');
+    $('jpEditBack').value = cur.back.replace(/<br\s*\/?>/gi, '
+');
     $('jpEditTag').value = cur.tag || 'Vocabulario';
   } else {
     jpEditingId = null;
@@ -1100,23 +1136,24 @@ window.saveJpCardEditor = () => {
   const matchedTopic = getUserJpTopics().find((t) => t.toLowerCase() === rawTag.toLowerCase());
   const tag = matchedTopic || 'General';
   if (!front || !backRaw) { showToast('Escribe al menos el frente y la respuesta'); return; }
-  const back = backRaw.replace(/\n/g, '<br>');
+  const back = backRaw.replace(/
+/g, '<br>');
   const deck = getJapaneseDeck();
 
   if (jpEditingId) {
     const idx = deck.findIndex((c) => c.id === jpEditingId);
     if (idx >= 0) {
       deck[idx] = { ...deck[idx], front, frontSub, back, tag };
-      safeSetItem('nutriai_jp_cards', JSON.stringify(deck));
+      saveJapaneseCards(deck);
       showToast('Ficha actualizada');
     }
   } else {
-    deck.push(normalizeSrsCard({
+    deck.push({
       id: 'jp_' + Date.now(),
       num: String(deck.length + 1).padStart(2, '0'),
       front, frontSub, back, tag
-    }, deck.length));
-    safeSetItem('nutriai_jp_cards', JSON.stringify(deck));
+    });
+    saveJapaneseCards(deck);
     jpDeckIndex = deck.length - 1;
     showToast('Ficha agregada al tarjetero');
   }
@@ -1129,7 +1166,7 @@ window.deleteCurrentJapaneseCard = () => {
   const current = visible[jpDeckIndex];
   const deck = getJapaneseDeck();
   if (!current) return;
-  safeSetItem('nutriai_jp_cards', JSON.stringify(deck.filter((c) => c.id !== current.id)));
+  saveJapaneseCards(deck.filter((c) => c.id !== current.id));
   renderJapaneseDeck();
   showToast('Ficha eliminada');
 };
@@ -1139,30 +1176,17 @@ window.deleteAllJapaneseCards = () => {
   if (!deck.length) { showToast('No hay tarjetas que borrar'); return; }
   if (!confirm(`¿Borrar las ${deck.length} tarjetas del tarjetero?`)) return;
   const backup = JSON.stringify(deck);
-  safeSetItem('nutriai_jp_cards', '[]'); jpDeckIndex = 0; renderJapaneseDeck();
+  saveJapaneseCards([]); jpDeckIndex = 0; renderJapaneseDeck();
   showToast('Tarjetero vaciado', 'Deshacer', () => { safeSetItem('nutriai_jp_cards', backup); renderJapaneseDeck(); });
 };
 
 window.restoreDefaultJapaneseCards = () => {
   const deck = getJapaneseDeck(), ids = new Set(deck.map((c) => c.id));
-  const missing = defaultJapaneseCards.filter((c) => !ids.has(c.id)).map(normalizeSrsCard);
+  const missing = defaultJapaneseCards.filter((c) => !ids.has(c.id));
   if (!missing.length) { showToast('Las tarjetas iniciales ya están en el tarjetero'); return; }
-  safeSetItem('nutriai_jp_cards', JSON.stringify([...deck, ...missing])); jpDeckIndex = 0; renderJapaneseDeck();
+  saveJapaneseCards([...deck, ...missing]); jpDeckIndex = 0; renderJapaneseDeck();
   showToast(`Se restauraron ${missing.length} tarjetas iniciales`);
 };
-
-const JP_TOPICS_KEY = 'nutriai_jp_user_topics';
-
-function getUserJpTopics() {
-  const raw = safeParse(localStorage.getItem(JP_TOPICS_KEY), []);
-  return Array.isArray(raw) ? [...new Set(raw.map((t) => String(t || '').trim()).filter(Boolean))] : [];
-}
-
-function saveUserJpTopics(list) {
-  const clean = [...new Set((Array.isArray(list) ? list : []).map((t) => String(t || '').trim()).filter(Boolean))];
-  safeSetItem(JP_TOPICS_KEY, JSON.stringify(clean));
-  return clean;
-}
 
 function renderJpTopicsMenuList() {
   const box = $('jpMenuTopicsList'); if (!box) return;
@@ -1219,7 +1243,7 @@ window.removeUserJpTopicByName = (target) => {
       changed++;
     }
   });
-  if (changed) safeSetItem('nutriai_jp_cards', JSON.stringify(deck));
+  if (changed) saveJapaneseCards(deck);
   if (jpSelectedTopic === target) {
     jpSelectedTopic = '__ALL__';
     jpDeckIndex = 0;
@@ -1245,7 +1269,7 @@ function applyTopicAssignmentsToDeck(assignments, userTopics) {
     c.tag = chosen;
     if (chosen !== 'General') matchedCount++;
   });
-  safeSetItem('nutriai_jp_cards', JSON.stringify(fullDeck));
+  saveJapaneseCards(fullDeck);
   jpDeckIndex = 0;
   renderJapaneseDeck();
   renderJpTopicsMenuList();
@@ -1260,7 +1284,7 @@ window.sortJapaneseCardsWithTopicsAI = async () => {
   if (!fullDeck.length) { showToast('No hay tarjeteros para ordenar'); return; }
   if (!userTopics.length) {
     fullDeck.forEach((c) => { c.tag = 'General'; });
-    safeSetItem('nutriai_jp_cards', JSON.stringify(fullDeck));
+    saveJapaneseCards(fullDeck);
     jpSelectedTopic = '__ALL__';
     jpDeckIndex = 0;
     renderJapaneseDeck();
@@ -1305,16 +1329,66 @@ function addJapaneseCards(list, forcedTopic) {
     const rawTag = forcedTopic ? forcedTopic : String(c.tag || '').trim();
     const matched = userTopics.find((t) => t.toLowerCase() === rawTag.toLowerCase());
     const finalTag = matched || 'General';
-    deck.push(normalizeSrsCard({
+    deck.push({
       id: 'jp_' + Date.now() + '_' + i,
       num: String(deck.length + 1).padStart(2, '0'),
       front: c.front, frontSub: c.frontSub || '', back: c.back, tag: finalTag
-    }, deck.length));
+    });
     added++;
   });
-  if (added) { safeSetItem('nutriai_jp_cards', JSON.stringify(deck)); renderJapaneseDeck(); }
+  if (added) { saveJapaneseCards(deck); renderJapaneseDeck(); }
   return added;
 }
+
+const DEFAULT_ENGLISH_NOTES = [
+  '🇬🇧 <b>Make vs Do:</b> Usa <em>Make</em> cuando creas o produces algo (make a decision, make dinner). Usa <em>Do</em> para tareas, trabajos o acciones generales (do homework, do exercise).',
+  '🇬🇧 <b>In / On / At (Tiempo):</b> <em>In</em> para meses/años (in November), <em>On</em> para días específicos (on Monday), <em>At</em> para horas exactas (at 2:30 PM).'
+];
+
+function getEnglishQuickNotes() {
+  const raw = localStorage.getItem('nutriai_en_quick_notes');
+  if (!raw) {
+    safeSetItem('nutriai_en_quick_notes', JSON.stringify(DEFAULT_ENGLISH_NOTES));
+    return DEFAULT_ENGLISH_NOTES.slice();
+  }
+  const parsed = safeParse(raw, DEFAULT_ENGLISH_NOTES);
+  return Array.isArray(parsed) ? parsed : DEFAULT_ENGLISH_NOTES.slice();
+}
+
+function renderEnglishQuickNotes() {
+  const box = $('quickNotesList'); if (!box) return;
+  const notes = getEnglishQuickNotes();
+  if (!notes.length) {
+    box.innerHTML = '<div class="text-[11px] text-zinc-500 italic py-1">Sin notas rápidas aún. Agrega una arriba.</div>';
+    return;
+  }
+  box.innerHTML = notes.map((n, idx) => `
+    <div class="p-3 bg-zinc-900 rounded-2xl border border-zinc-800 leading-relaxed flex items-start justify-between gap-2">
+      <div class="min-w-0 flex-1">${safeRichText(n)}</div>
+      <button type="button" onclick="deleteEnglishQuickNote(${idx})" aria-label="Borrar nota" class="text-zinc-500 hover:text-rose-400 text-xs font-bold shrink-0 cursor-pointer">✕</button>
+    </div>
+  `).join('');
+}
+
+window.addEnglishQuickNote = function() {
+  const inp = $('newEnglishNoteInput');
+  const txt = String(inp?.value || '').trim();
+  if (!txt) { showToast('Escribe una nota de inglés'); return; }
+  const notes = getEnglishQuickNotes();
+  notes.unshift(`🇬🇧 ${esc(txt)}`);
+  safeSetItem('nutriai_en_quick_notes', JSON.stringify(notes));
+  if (inp) inp.value = '';
+  renderEnglishQuickNotes();
+  showToast('Nota rápida guardada');
+};
+
+window.deleteEnglishQuickNote = function(idx) {
+  const notes = getEnglishQuickNotes();
+  notes.splice(idx, 1);
+  safeSetItem('nutriai_en_quick_notes', JSON.stringify(notes));
+  renderEnglishQuickNotes();
+  showToast('Nota eliminada');
+};
 
 window.toggleFlashcard = () => {
   $('flashcardFront')?.classList.toggle('hidden');
@@ -1541,6 +1615,24 @@ function loadGoalsForm() {
   $('goalWaterInput').value = g.water;
 }
 
+function renderBackupReminder() {
+  const el = $('backupReminderText'); if (!el) return;
+  const ts = getLastBackupTs();
+  if (!ts) {
+    el.textContent = 'Aún no has descargado un respaldo local (.json)';
+    el.className = 'text-[10px] text-amber-300';
+    return;
+  }
+  const days = Math.floor((Date.now() - ts) / (24 * 3600 * 1000));
+  if (days <= 0) {
+    el.textContent = 'Último respaldo descargado hoy';
+    el.className = 'text-[10px] text-emerald-400';
+  } else {
+    el.textContent = `Último respaldo hace ${days} día${days === 1 ? '' : 's'}`;
+    el.className = days >= 7 ? 'text-[10px] text-amber-300' : 'text-[10px] text-zinc-400';
+  }
+}
+
 function exportBackup() {
   const data = { schema: SCHEMA, exportedAt: new Date().toISOString() };
   BACKUP_KEYS.forEach((k) => { data[k] = localStorage.getItem(k); });
@@ -1548,6 +1640,8 @@ function exportBackup() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a'); a.href = url; a.download = `nutriai_respaldo_${localDateKey()}.json`; a.click();
   URL.revokeObjectURL(url);
+  recordBackupTs(Date.now());
+  renderBackupReminder();
   showToast('Respaldo descargado');
 }
 
@@ -1960,6 +2054,28 @@ function clearAnalysisInputs() {
   const btn = $('analyzeBtn'); if (btn) { btn.dataset.busy = ''; btn.classList.remove('opacity-60'); }
   pendingIngredients = [];
 }
+
+window.applyPortionMultiplier = function() {
+  const mult = Number($('portionScaleInput')?.value);
+  if (!(mult > 0 && mult <= 20)) { showToast('Ingresa un multiplicador válido'); return; }
+  const scaleNum = (id) => {
+    const el = $(id); if (!el) return;
+    const cur = Number(el.value) || 0;
+    el.value = String(Math.max(0, Math.round(cur * mult)));
+  };
+  scaleNum('foodCal');
+  scaleNum('foodPro');
+  scaleNum('foodCarb');
+  scaleNum('foodFat');
+  scaleNum('foodFiber');
+  const pEl = $('foodPortion');
+  if (pEl && mult !== 1) {
+    const baseP = (pEl.value || '1 porción').trim();
+    pEl.value = `${baseP} (×${mult})`;
+  }
+  if ($('portionScaleInput')) $('portionScaleInput').value = '1';
+  showToast(`Valores escalados ×${mult}`);
+};
 
 function resetFoodForm() {
   ['foodName', 'foodCal', 'foodPro', 'foodCarb', 'foodFat', 'foodFiber'].forEach((id) => { if ($(id)) $(id).value = ''; });
@@ -2586,6 +2702,7 @@ document.addEventListener('DOMContentLoaded', () => {
   renderFavorites();
   loadGoalsForm();
   loadSettings();
+  renderBackupReminder();
   renderJapaneseDeck();
   renderTrainerHistory();
   updateCmdSim();
