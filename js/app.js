@@ -166,7 +166,7 @@ function switchTab(tab) {
   }
 
   if (tab === 'home') renderHomeSummary();
-  else if (tab === 'today') { renderDashboard(); renderProgressChart(); }
+  else if (tab === 'today') { refreshTodayView(); }
   else if (tab === 'workout') renderRoutineView();
   else if (tab === 'habitica') initHabiticaTab();
   else if (tab === 'study') renderJapaneseDeck();
@@ -353,6 +353,11 @@ function dayTotals(dateKey) {
   return { kcal, protein, carbs, fat, fiber, water: Number(d.water) || 0, hasMeals: d.meals.length > 0 };
 }
 
+function refreshTodayView() {
+  renderDashboard();
+  renderProgressChart();
+}
+
 function renderDashboard() {
   $('currentDateLabel').textContent = currentDate;
   $('todayBadge').classList.toggle('hidden', currentDate !== localDateKey());
@@ -437,7 +442,7 @@ function renderDashboard() {
                   <span class="truncate">${esc(m.name)}</span>
                   ${loggedTime ? `<span class="text-[9px] font-mono font-semibold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded shrink-0">${esc(loggedTime)}</span>` : ''}
                 </div>
-                <div class="text-[10px] text-zinc-400">${esc(m.portion)} · ${Math.round(Number(m.protein) || 0)}g P · ${Math.round(Number(m.carbs) || 0)}g C · ${Math.round(Number(m.fat) || 0)}g G</div>
+                <div class="text-[10px] text-zinc-400 flex flex-wrap items-center gap-1.5 mt-0.5"><span>${esc(m.portion)}</span><span>·</span><span class="text-sky-400 font-semibold">${Math.round(Number(m.protein) || 0)}g P</span><span class="text-amber-400 font-semibold">${Math.round(Number(m.carbs) || 0)}g C</span><span class="text-pink-400 font-semibold">${Math.round(Number(m.fat) || 0)}g G</span></div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
                 <span class="font-bold text-white">${Math.round(Number(m.calories) || 0)} kcal</span>
@@ -523,7 +528,11 @@ function renderProgressChart() {
     </div>
     <div class="h-28 flex items-end gap-1 pt-2">${values.map((v, i) => {
       const h = Math.max(4, Math.round((v / maxVal) * 100));
-      return `<div class="flex-1 flex flex-col items-center gap-1"><div title="${days[i]}: ${fmt(v)} ${unit}" class="w-full ${v > 0 ? color : 'bg-zinc-800'} rounded-t-md transition-all" style="height:${h}%"></div><span class="text-[8px] text-zinc-500">${days[i].slice(-2)}</span></div>`;
+      const hitGoal = activeProgressChart !== 'weight' && v >= targetGoal && targetGoal > 0;
+      const barCls = v > 0
+        ? `${color} ${hitGoal ? 'ring-1 ring-white/80 brightness-110' : 'opacity-85'}`
+        : 'bg-zinc-800/80';
+      return `<div class="flex-1 flex flex-col items-center gap-1"><div title="${days[i]}: ${fmt(v)} ${unit}${hitGoal ? ' (Meta cumplida)' : ''}" class="w-full ${barCls} rounded-t-md transition-all" style="height:${h}%"></div><span class="text-[8px] ${hitGoal ? 'text-white font-bold' : 'text-zinc-500'}">${days[i].slice(-2)}</span></div>`;
     }).join('')}</div>`;
 }
 
@@ -2040,15 +2049,15 @@ bindClick('saveFoodBtn', () => {
 
   resetFoodForm();
   clearAnalysisInputs();
-  renderDashboard(); renderProgressChart(); buzz();
+  refreshTodayView(); buzz();
   showToast(savedMsg);
 });
 
 // --- Día, agua, peso, metas ---
-bindClick('prevDateBtn', () => { currentDate = shiftDateKey(currentDate, -1); renderDashboard(); renderProgressChart(); });
+bindClick('prevDateBtn', () => { currentDate = shiftDateKey(currentDate, -1); refreshTodayView(); });
 bindClick('nextDateBtn', () => {
   if (currentDate >= localDateKey()) { showToast('Ya estás en hoy'); return; }
-  currentDate = shiftDateKey(currentDate, 1); renderDashboard(); renderProgressChart();
+  currentDate = shiftDateKey(currentDate, 1); refreshTodayView();
 });
 
 async function autoCompleteWaterHabit() {
@@ -2080,7 +2089,7 @@ function changeWater(delta) {
   if (!Array.isArray(day.meals)) day.meals = [];
   const before = Number(day.water) || 0;
   const after = Math.max(0, Math.round((before + delta) * 100) / 100);
-  day.water = after; saveLogs(logs); renderDashboard(); renderProgressChart();
+  day.water = after; saveLogs(logs); refreshTodayView();
   const goal = getGoals().water;
   if (delta > 0 && before < goal && after >= goal) {
     showToast('💧 ¡Meta de agua cumplida!'); buzz(80);
@@ -2187,10 +2196,10 @@ bindClick('repeatYesterdayBtn', () => {
     ...m, ingredients: Array.isArray(m.ingredients) ? m.ingredients.map((x) => ({ ...x })) : [],
     id: 'm_' + Date.now() + '_' + i + Math.random().toString(36).slice(2, 5), ts: Date.now()
   }));
-  saveLogs(logs); renderDashboard(); renderProgressChart();
+  saveLogs(logs); refreshTodayView();
   showToast(`Se copiaron ${prev.length} comida(s)`, 'Deshacer', () => {
     const l = getLogs(); if (!l[dateKey]) return;
-    l[dateKey].meals = JSON.parse(snapshot); saveLogs(l); renderDashboard(); renderProgressChart();
+    l[dateKey].meals = JSON.parse(snapshot); saveLogs(l); refreshTodayView();
   });
 });
 

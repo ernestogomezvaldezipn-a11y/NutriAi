@@ -125,3 +125,18 @@ body[data-theme="amber"] .border-emerald-500\/30 {
   scroll-margin-top: 90px;
   scroll-margin-bottom: 140px;
 }
+
+/* Transición suave al voltear tarjeteros y consistencia de temas activos */
+.tango-card {
+  transition: transform 0.18s ease, opacity 0.18s ease, box-shadow 0.2s ease;
+}
+
+body[data-theme="cyber"] .border-emerald-500,
+body[data-theme="cyber"] .border-emerald-500\/40 {
+  border-color: rgba(34, 211, 238, 0.45) !important;
+}
+
+body[data-theme="amber"] .border-emerald-500,
+body[data-theme="amber"] .border-emerald-500\/40 {
+  border-color: rgba(251, 191, 36, 0.45) !important;
+}
