@@ -35,7 +35,6 @@ let restTimerInterval = null;
 let restTimerSeconds = 0;
 let jpDeckIndex = 0;
 let jpCardFlipped = false;
-let jpOnlyDue = false;
 let jpSelectedTopic = '__ALL__';
 let jpEditingId = null;
 let activeProgressChart = 'kcal';
@@ -467,16 +466,41 @@ function renderProgressChart() {
   for (let i = 13; i >= 0; i--) days.push(shiftDateKey(localDateKey(), -i));
   const goals = getGoals(), wLog = getWeightLog();
   const values = days.map((d) => {
-    if (activeProgressChart === 'weight') return wLog[d] || 0;
+    if (activeProgressChart === 'weight') return Number(wLog[d]) || 0;
     const t = dayTotals(d);
-    return activeProgressChart === 'protein' ? t.protein : t.kcal;
+    if (activeProgressChart === 'protein') return t.protein;
+    if (activeProgressChart === 'water') return t.water;
+    return t.kcal;
   });
-  const maxVal = Math.max(...values, activeProgressChart === 'protein' ? goals.protein : activeProgressChart === 'weight' ? 100 : goals.calories, 1);
-  box.innerHTML = `<div class="h-28 flex items-end gap-1 pt-4">${values.map((v, i) => {
-    const h = Math.max(4, Math.round((v / maxVal) * 100));
-    const color = activeProgressChart === 'protein' ? 'bg-sky-400' : activeProgressChart === 'weight' ? 'bg-purple-400' : 'bg-emerald-400';
-    return `<div class="flex-1 flex flex-col items-center gap-1"><div title="${days[i]}: ${Math.round(v)}" class="w-full ${v > 0 ? color : 'bg-zinc-800'} rounded-t-md transition-all" style="height:${h}%"></div><span class="text-[8px] text-zinc-500">${days[i].slice(-2)}</span></div>`;
-  }).join('')}</div>`;
+  const targetGoal = activeProgressChart === 'protein'
+    ? goals.protein
+    : activeProgressChart === 'water'
+      ? goals.water
+      : activeProgressChart === 'weight'
+        ? Math.max(...values, 100)
+        : goals.calories;
+  const maxVal = Math.max(...values, targetGoal, 1);
+  const nonZero = values.filter((v) => v > 0);
+  const avgVal = nonZero.length ? nonZero.reduce((a, b) => a + b, 0) / nonZero.length : 0;
+  const unit = activeProgressChart === 'protein' ? 'g' : activeProgressChart === 'water' ? 'L' : activeProgressChart === 'weight' ? 'kg' : 'kcal';
+  const fmt = (v) => (activeProgressChart === 'water' || activeProgressChart === 'weight') ? v.toFixed(1) : Math.round(v).toLocaleString();
+  const color = activeProgressChart === 'protein'
+    ? 'bg-sky-400'
+    : activeProgressChart === 'water'
+      ? 'bg-cyan-400'
+      : activeProgressChart === 'weight'
+        ? 'bg-purple-400'
+        : 'bg-emerald-400';
+
+  box.innerHTML = `
+    <div class="flex items-center justify-between text-[10px] text-zinc-400 mb-1">
+      <span>Prom. activo (14d): <strong class="text-white">${fmt(avgVal)} ${unit}</strong></span>
+      <span>Meta: <strong class="text-zinc-200">${fmt(targetGoal)} ${unit}</strong></span>
+    </div>
+    <div class="h-28 flex items-end gap-1 pt-2">${values.map((v, i) => {
+      const h = Math.max(4, Math.round((v / maxVal) * 100));
+      return `<div class="flex-1 flex flex-col items-center gap-1"><div title="${days[i]}: ${fmt(v)} ${unit}" class="w-full ${v > 0 ? color : 'bg-zinc-800'} rounded-t-md transition-all" style="height:${h}%"></div><span class="text-[8px] text-zinc-500">${days[i].slice(-2)}</span></div>`;
+    }).join('')}</div>`;
 }
 
 // === SECCIÓN 2: REGISTRAR ALIMENTO & ESCÁNER COMPATIBLE CON IPHONE ===
@@ -946,22 +970,10 @@ window.setJpTopicFilter = (topic) => {
 
 function getVisibleJapaneseCards() {
   const all = getJapaneseDeck();
-  let pool = jpSelectedTopic === '__ALL__'
-    ? all
-    : all.filter((c) => String(c.tag || 'Vocabulario').trim() === jpSelectedTopic);
-  if (!pool.length) pool = all;
-  if (!jpOnlyDue) return pool;
-  const due = pool.filter((c) => (c.nextReview || 0) <= Date.now());
-  return due.length ? due : pool;
+  if (jpSelectedTopic === '__ALL__') return all;
+  const pool = all.filter((c) => String(c.tag || 'General').trim() === jpSelectedTopic);
+  return pool.length ? pool : all;
 }
-
-window.toggleJpFilterMode = () => {
-  jpOnlyDue = !jpOnlyDue;
-  jpDeckIndex = 0;
-  const btn = $('jpFilterBtn');
-  if (btn) btn.textContent = jpOnlyDue ? 'Ver todas' : 'Solo pendientes';
-  renderJapaneseDeck();
-};
 
 function calcSrsPreview(card, quality) {
   let ease = card.ease || 2.5, reps = card.reps || 0, interval = card.interval || 0;
@@ -973,13 +985,7 @@ function calcSrsPreview(card, quality) {
 }
 
 function renderJapaneseDeck() {
-  const all = getJapaneseDeck();
   syncJpTopicSelect();
-  const topicPool = jpSelectedTopic === '__ALL__'
-    ? all
-    : all.filter((c) => String(c.tag || 'Vocabulario').trim() === jpSelectedTopic);
-  const dueCount = topicPool.filter((c) => (c.nextReview || 0) <= Date.now()).length;
-
   const deck = getVisibleJapaneseCards();
   if (jpDeckIndex >= deck.length) jpDeckIndex = 0;
   const card = deck[jpDeckIndex];
@@ -2061,7 +2067,7 @@ function changeWater(delta) {
   if (!Array.isArray(day.meals)) day.meals = [];
   const before = Number(day.water) || 0;
   const after = Math.max(0, Math.round((before + delta) * 100) / 100);
-  day.water = after; saveLogs(logs); renderDashboard();
+  day.water = after; saveLogs(logs); renderDashboard(); renderProgressChart();
   const goal = getGoals().water;
   if (delta > 0 && before < goal && after >= goal) {
     showToast('💧 ¡Meta de agua cumplida!'); buzz(80);
@@ -2244,6 +2250,7 @@ async function createHabTask() {
 }
 bindClick('createHabTaskBtn', createHabTask);
 $('newHabTaskInput')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); createHabTask(); } });
+$('jpMenuNewTopicInput')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); window.addTopicFromMenu(); } });
 
 // --- Comando ---
 function saveStrategy() {

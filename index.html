@@ -329,56 +329,62 @@
         </div>
       </div>
 
-      <div id="weeklyCard" class="bg-[#121215] border border-zinc-800/90 rounded-3xl p-4 space-y-3"></div>
+      <!-- PANEL INTEGRADO: PROMEDIO DE 7 DÍAS + GRÁFICAS DE TENDENCIA (14 DÍAS) -->
+      <div class="bg-[#121215] border border-zinc-800/90 rounded-3xl p-4 space-y-4 shadow-sm">
+        <div id="weeklyCard" class="space-y-3"></div>
 
-      <!-- GRÁFICAS DE TENDENCIA 14 DÍAS -->
-      <div class="bg-[#121215] border border-zinc-800/90 rounded-3xl p-4 space-y-3">
-        <div class="flex items-center justify-between">
-          <h3 class="text-sm font-bold text-white">Gráficas de Tendencia (14 días)</h3>
-          <div class="flex gap-1 bg-zinc-900 p-1 rounded-xl border border-zinc-800">
-            <button data-chart="kcal" class="chart-tab-btn px-2 py-1 rounded-lg text-[10px] font-bold bg-emerald-500 text-zinc-950 cursor-pointer">Kcal</button>
-            <button data-chart="protein" class="chart-tab-btn px-2 py-1 rounded-lg text-[10px] font-bold text-zinc-400 cursor-pointer">Prot</button>
-            <button data-chart="weight" class="chart-tab-btn px-2 py-1 rounded-lg text-[10px] font-bold text-zinc-400 cursor-pointer">Peso</button>
+        <div class="pt-3 border-t border-zinc-800/90 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-white">Gráficas de Tendencia (14 días)</h3>
+            <div class="flex gap-1 bg-zinc-900 p-1 rounded-xl border border-zinc-800">
+              <button data-chart="kcal" class="chart-tab-btn px-2 py-1 rounded-lg text-[10px] font-bold bg-emerald-500 text-zinc-950 cursor-pointer">Kcal</button>
+              <button data-chart="protein" class="chart-tab-btn px-2 py-1 rounded-lg text-[10px] font-bold text-zinc-400 cursor-pointer">Prot</button>
+              <button data-chart="water" class="chart-tab-btn px-2 py-1 rounded-lg text-[10px] font-bold text-zinc-400 cursor-pointer">Agua</button>
+              <button data-chart="weight" class="chart-tab-btn px-2 py-1 rounded-lg text-[10px] font-bold text-zinc-400 cursor-pointer">Peso</button>
+            </div>
           </div>
+          <div id="progressChartBox"></div>
         </div>
-        <div id="progressChartBox"></div>
       </div>
 
-      <!-- RESUMEN SEMANAL AUTOMÁTICO IA -->
-      <div class="bg-[#121215] border border-zinc-800/80 rounded-3xl p-4 space-y-2 shadow-sm">
-        <div class="flex items-center justify-between">
-          <h3 class="text-sm font-bold text-white flex items-center gap-1.5">✨ Resumen Semanal Automático (IA)</h3>
-          <button id="genWeeklyAiBtn" class="text-[10px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 px-2.5 py-1 rounded-xl font-bold cursor-pointer active:scale-95">Actualizar</button>
-        </div>
-        <div id="weeklyAiContent" class="text-xs text-zinc-300 leading-relaxed p-3 bg-zinc-900/80 rounded-2xl border border-zinc-800">
-          Presiona "Actualizar" para analizar tu semana con Gemini.
-        </div>
-        <div id="weeklyAiDate" class="text-[10px] text-zinc-500 text-right"></div>
-      </div>
-
-      <!-- PESO CORPORAL -->
-      <div class="bg-[#121215] border border-zinc-800/90 rounded-3xl p-4 space-y-3">
-        <div class="flex items-center justify-between">
-          <h3 class="text-sm font-bold text-white">Peso corporal</h3>
-          <span id="weightDelta" class="text-[11px] text-zinc-400">—</span>
-        </div>
-        <div class="flex items-center gap-2">
-          <input type="number" step="0.1" id="weightInput" placeholder="kg" class="flex-1 bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-sm font-bold text-white focus:outline-none focus:border-emerald-500" />
-          <button id="saveWeightBtn" class="px-4 py-2 rounded-xl bg-emerald-500 text-zinc-950 font-bold text-xs active:scale-95 cursor-pointer">Guardar</button>
-        </div>
-        <div id="weightSpark"></div>
-      </div>
-
-      <!-- SUGERENCIAS IA SEGÚN MACROS RESTANTES -->
-      <div class="bg-[#121215] border border-emerald-500/20 rounded-3xl p-4 space-y-3">
-        <div class="flex items-center justify-between">
-          <div>
-            <h3 class="text-sm font-bold text-white">¿Qué como con lo que me queda?</h3>
-            <p class="text-[11px] text-zinc-400">La IA propone 3 opciones según tus macros restantes</p>
+      <!-- PANEL INTEGRADO: RESUMEN SEMANAL IA · PESO CORPORAL · QUÉ COMO CON LO QUE ME QUEDA -->
+      <div class="bg-[#121215] border border-zinc-800/90 rounded-3xl p-4 space-y-4 shadow-sm">
+        <!-- Resumen Semanal Automático (IA) -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-white flex items-center gap-1.5">✨ Resumen Semanal Automático (IA)</h3>
+            <button id="genWeeklyAiBtn" class="text-[10px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 px-2.5 py-1 rounded-xl font-bold cursor-pointer active:scale-95">Actualizar</button>
           </div>
-          <button id="suggestBtn" class="px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 text-xs font-bold active:scale-95 cursor-pointer">Ideas</button>
+          <div id="weeklyAiContent" class="text-xs text-zinc-300 leading-relaxed p-3 bg-zinc-900/80 rounded-2xl border border-zinc-800">
+            Presiona "Actualizar" para analizar tu semana con Gemini.
+          </div>
+          <div id="weeklyAiDate" class="text-[10px] text-zinc-500 text-right"></div>
         </div>
-        <div id="suggestResult" class="space-y-2"></div>
+
+        <!-- Peso corporal -->
+        <div class="pt-3 border-t border-zinc-800/90 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-white">Peso corporal</h3>
+            <span id="weightDelta" class="text-[11px] text-zinc-400">—</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <input type="number" step="0.1" id="weightInput" placeholder="kg" class="flex-1 bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-sm font-bold text-white focus:outline-none focus:border-emerald-500" />
+            <button id="saveWeightBtn" class="px-4 py-2 rounded-xl bg-emerald-500 text-zinc-950 font-bold text-xs active:scale-95 cursor-pointer">Guardar</button>
+          </div>
+          <div id="weightSpark"></div>
+        </div>
+
+        <!-- ¿Qué como con lo que me queda? -->
+        <div class="pt-3 border-t border-zinc-800/90 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-white">¿Qué como con lo que me queda?</h3>
+              <p class="text-[11px] text-zinc-400">La IA propone 3 opciones según tus macros restantes</p>
+            </div>
+            <button id="suggestBtn" class="px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 text-xs font-bold active:scale-95 cursor-pointer">Ideas</button>
+          </div>
+          <div id="suggestResult" class="space-y-2"></div>
+        </div>
       </div>
 
       <div class="flex items-center justify-between px-1">
@@ -408,59 +414,60 @@
         <button type="button" class="meal-type-btn py-2 rounded-xl text-xs font-semibold text-zinc-400 hover:text-white transition cursor-pointer" data-type="Snack">Snack</button>
       </div>
 
-      <!-- CÓDIGO DE BARRAS (COMPATIBLE CON IPHONE SAFARI) -->
-      <div class="bg-[#121215] border border-zinc-800 rounded-3xl p-4 space-y-3">
-        <div class="flex items-center justify-between">
-          <h3 class="text-sm font-bold text-white flex items-center gap-1.5">📊 Código de barras</h3>
-          <span class="text-[10px] text-zinc-500">Open Food Facts · iOS/Android</span>
-        </div>
-        <div class="flex items-center gap-2">
-          <input type="text" id="barcodeInput" inputmode="numeric" placeholder="7501234567890" class="flex-1 bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-emerald-500" />
-          <input type="number" id="bcGrams" value="100" aria-label="Gramos" class="w-20 bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-2 text-sm text-white font-bold" />
-          <span class="text-[11px] text-zinc-500">g</span>
-        </div>
-        <div class="flex gap-2">
-          <button id="bcSearchBtn" class="flex-1 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-emerald-400 font-bold text-xs active:scale-95 cursor-pointer">Buscar en OFF API</button>
-          <button id="bcScanBtn" class="flex-1 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sky-400 font-bold text-xs active:scale-95 cursor-pointer">📷 Escanear con Cámara</button>
-        </div>
-        <div id="bcHint" class="text-[11px] text-zinc-500 leading-snug">Escanea o ingresa el código UPC/EAN para consultar Open Food Facts al instante.</div>
-      </div>
-
-      <!-- ANÁLISIS INTELIGENTE GEMINI API -->
-      <div class="bg-[#121215] border border-zinc-800/80 rounded-3xl p-4 space-y-3 shadow-sm">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-            Análisis Inteligente Gemini API
-          </span>
-          <span class="text-[11px] text-zinc-400">Foto o texto</span>
-        </div>
-
-        <textarea id="aiPromptInput" rows="2" placeholder="Ej: 4 huevos revueltos con 2 salchichas, 1/2 taza de frijoles..."
-          class="w-full bg-zinc-900/90 border border-zinc-800 rounded-2xl p-3 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500"></textarea>
-
-        <div class="flex items-center gap-2">
-          <label class="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer active:scale-95 transition">
-            <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-            <span id="photoBtnLabel">Subir Foto</span>
-            <input type="file" id="foodImageInput" accept="image/*" multiple class="hidden" />
-          </label>
-
-          <button type="button" id="analyzeBtn"
-            class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer">
-            <span>Analizar con IA</span>
-          </button>
-        </div>
-
-        <div id="imagePreviewContainer" class="hidden relative rounded-2xl p-2 bg-zinc-900/80 border border-zinc-800 space-y-2">
-          <div class="flex items-center justify-between px-1">
-            <span id="imageCountLabel" class="text-[11px] text-zinc-300 font-semibold">1 foto lista</span>
-            <button type="button" id="clearImageBtn" aria-label="Quitar fotos" class="bg-black/75 text-zinc-200 hover:text-white rounded-xl px-2.5 py-1 text-[11px] font-bold cursor-pointer">✕ Quitar todas</button>
+      <!-- ASISTENTE DE COMIDA (ANÁLISIS IA + CÓDIGO DE BARRAS) -->
+      <div class="bg-[#121215] border border-zinc-800/80 rounded-3xl p-4 space-y-4 shadow-sm">
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+              Análisis Inteligente Gemini API
+            </span>
+            <span class="text-[11px] text-zinc-400">Foto o texto</span>
           </div>
-          <div id="imagePreviewGrid" class="grid grid-cols-2 gap-2"></div>
+
+          <textarea id="aiPromptInput" rows="2" placeholder="Ej: 4 huevos revueltos con 2 salchichas, 1/2 taza de frijoles..."
+            class="w-full bg-zinc-900/90 border border-zinc-800 rounded-2xl p-3 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500"></textarea>
+
+          <div class="flex items-center gap-2">
+            <label class="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer active:scale-95 transition">
+              <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              <span id="photoBtnLabel">Subir Foto</span>
+              <input type="file" id="foodImageInput" accept="image/*" multiple class="hidden" />
+            </label>
+
+            <button type="button" id="analyzeBtn"
+              class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer">
+              <span>Analizar con IA</span>
+            </button>
+          </div>
+
+          <div id="imagePreviewContainer" class="hidden relative rounded-2xl p-2 bg-zinc-900/80 border border-zinc-800 space-y-2">
+            <div class="flex items-center justify-between px-1">
+              <span id="imageCountLabel" class="text-[11px] text-zinc-300 font-semibold">1 foto lista</span>
+              <button type="button" id="clearImageBtn" aria-label="Quitar fotos" class="bg-black/75 text-zinc-200 hover:text-white rounded-xl px-2.5 py-1 text-[11px] font-bold cursor-pointer">✕ Quitar todas</button>
+            </div>
+            <div id="imagePreviewGrid" class="grid grid-cols-2 gap-2"></div>
+          </div>
+
+          <div id="aiFeedback" class="hidden text-xs rounded-xl p-2.5"></div>
         </div>
 
-        <div id="aiFeedback" class="hidden text-xs rounded-xl p-2.5"></div>
+        <div class="pt-3 border-t border-zinc-800/90 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold text-white flex items-center gap-1.5">📊 Código de barras</h3>
+            <span class="text-[10px] text-zinc-500">Open Food Facts · iOS/Android</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <input type="text" id="barcodeInput" inputmode="numeric" placeholder="7501234567890" class="flex-1 bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-emerald-500" />
+            <input type="number" id="bcGrams" value="100" aria-label="Gramos" class="w-20 bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-2 text-sm text-white font-bold" />
+            <span class="text-[11px] text-zinc-500">g</span>
+          </div>
+          <div class="flex gap-2">
+            <button id="bcSearchBtn" class="flex-1 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-emerald-400 font-bold text-xs active:scale-95 cursor-pointer">Buscar en OFF API</button>
+            <button id="bcScanBtn" class="flex-1 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sky-400 font-bold text-xs active:scale-95 cursor-pointer">📷 Escanear con Cámara</button>
+          </div>
+          <div id="bcHint" class="text-[11px] text-zinc-500 leading-snug">Escanea o ingresa el código UPC/EAN para consultar Open Food Facts al instante.</div>
+        </div>
       </div>
 
       <!-- DETALLE NUTRICIONAL MANUAL -->
