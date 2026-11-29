@@ -1,5 +1,5 @@
-const CACHE_NAME = 'nutriai-v4-offline-v25';
-const CDN_CACHE = 'nutriai-v4-cdn-v25';
+const CACHE_NAME = 'nutriai-v4-offline-v26';
+const CDN_CACHE = 'nutriai-v4-cdn-v26';
 
 const CORE_ASSETS = [
   './',

@@ -18,8 +18,23 @@ function bindClick(id, fn) { const el = $(id); if (el) el.addEventListener('clic
 function bindEvent(id, evt, fn) { const el = $(id); if (el) el.addEventListener(evt, fn); }
 
 let currentDate = localDateKey();
-let selectedMealType = 'Desayuno';
 let editingMealId = null;
+
+function inferMealTypeByHour(ts = Date.now()) {
+  const d = new Date(Number(ts) || Date.now());
+  const h = d.getHours();
+  if (h >= 5 && h < 12) return 'Desayuno';
+  if (h >= 12 && h < 17) return 'Comida';
+  if (h >= 17 && h < 20) return 'Snack';
+  return 'Cena';
+}
+
+function formatMealTime(ts) {
+  if (!ts) return '';
+  const d = new Date(Number(ts));
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+}
 let selectedRoutineDay = todayName();
 let selectedHabSubTab = 'dailys';
 let uploadedImages = []; // [{ base64, mime, dataUrl }]
@@ -385,16 +400,22 @@ function renderDashboard() {
     return;
   }
 
-  // Agrupar por tipo de comida
-  const groups = ['Desayuno', 'Comida', 'Cena', 'Snack'];
+  // Clasificar cada comida según la hora en la que se registró
+  const groups = ['Desayuno', 'Comida', 'Snack', 'Cena'];
   const grouped = {};
   meals.forEach((m) => {
-    const k = groups.includes(m.type) ? m.type : 'Comida';
-    if (!grouped[k]) grouped[k] = [];
-    grouped[k].push(m);
+    const inferred = m.ts ? inferMealTypeByHour(m.ts) : (groups.includes(m.type) ? m.type : 'Comida');
+    if (!grouped[inferred]) grouped[inferred] = [];
+    grouped[inferred].push(m);
   });
 
-  const icons = { Desayuno: '🌅', Comida: '☀️', Cena: '🌙', Snack: '🍎' };
+  const icons = { Desayuno: '🌅', Comida: '☀️', Snack: '🍎', Cena: '🌙' };
+  const timeRanges = {
+    Desayuno: '05:00 – 11:59',
+    Comida: '12:00 – 16:59',
+    Snack: '17:00 – 19:59',
+    Cena: '20:00 – 04:59'
+  };
   container.innerHTML = groups.filter((g) => grouped[g]?.length).map((gName) => {
     const items = grouped[gName];
     const gKcal = Math.round(items.reduce((s, m) => s + (Number(m.calories) || 0), 0));
@@ -402,16 +423,20 @@ function renderDashboard() {
     return `
       <div class="space-y-2">
         <div class="flex items-center justify-between px-1">
-          <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">${icons[gName] || '🍽️'} ${gName}</span>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">${icons[gName] || '🍽️'} ${gName} <span class="text-[9px] font-normal text-zinc-500">(${timeRanges[gName]})</span></span>
           <span class="text-[10px] text-zinc-500 font-semibold">${gKcal} kcal · ${gPro}g P</span>
         </div>
         ${items.map((m) => {
           const open = openMealIds.has(m.id);
+          const loggedTime = formatMealTime(m.ts);
           return `
           <div class="bg-[#121215] border ${open ? 'border-emerald-500/40' : 'border-zinc-800'} rounded-2xl text-xs overflow-hidden">
             <div class="p-3 flex items-center justify-between cursor-pointer active:bg-zinc-900/60" onclick="toggleMealDetail('${esc(m.id)}')">
               <div class="min-w-0 pr-2">
-                <div class="font-bold text-white truncate break-words-custom">${esc(m.name)}</div>
+                <div class="font-bold text-white truncate break-words-custom flex items-center gap-1.5">
+                  <span class="truncate">${esc(m.name)}</span>
+                  ${loggedTime ? `<span class="text-[9px] font-mono font-semibold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded shrink-0">${esc(loggedTime)}</span>` : ''}
+                </div>
                 <div class="text-[10px] text-zinc-400">${esc(m.portion)} · ${Math.round(Number(m.protein) || 0)}g P · ${Math.round(Number(m.carbs) || 0)}g C · ${Math.round(Number(m.fat) || 0)}g G</div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
@@ -433,7 +458,6 @@ window.editMeal = function(id) {
   const m = meals.find((x) => x.id === id);
   if (!m) return;
   editingMealId = m.id;
-  setMealTypeUI(m.type || 'Comida');
   fillFoodForm(m);
   pendingIngredients = Array.isArray(m.ingredients) ? m.ingredients.slice() : [];
   $('editMealBanner')?.classList.remove('hidden');
@@ -504,16 +528,6 @@ function renderProgressChart() {
 }
 
 // === SECCIÓN 2: REGISTRAR ALIMENTO & ESCÁNER COMPATIBLE CON IPHONE ===
-function setMealTypeUI(type) {
-  selectedMealType = type;
-  document.querySelectorAll('.meal-type-btn').forEach((b) => {
-    const active = b.getAttribute('data-type') === type;
-    b.className = active
-      ? 'meal-type-btn py-2 rounded-xl text-xs font-semibold bg-emerald-500 text-zinc-950 transition cursor-pointer'
-      : 'meal-type-btn py-2 rounded-xl text-xs font-semibold text-zinc-400 hover:text-white transition cursor-pointer';
-  });
-}
-
 async function searchOpenFoodFacts(code) {
   const clean = String(code || '').trim();
   if (!clean) { showToast('Ingresa un código de barras'); return; }
@@ -1582,11 +1596,6 @@ document.addEventListener('click', (e) => {
     return;
   }
 
-  const mealTypeBtn = e.target.closest('.meal-type-btn');
-  if (mealTypeBtn) {
-    setMealTypeUI(mealTypeBtn.getAttribute('data-type'));
-    return;
-  }
 });
 
 // === DESGLOSE DE INGREDIENTES ===
@@ -1997,22 +2006,26 @@ bindClick('saveFoodBtn', () => {
   if (editingMealId) {
     const idx = logs[currentDate].meals.findIndex((m) => m.id === editingMealId);
     if (idx >= 0) {
+      const origTs = logs[currentDate].meals[idx].ts || Date.now();
+      const autoType = inferMealTypeByHour(origTs);
       logs[currentDate].meals[idx] = {
         ...logs[currentDate].meals[idx],
-        type: selectedMealType, name, portion, calories, protein, carbs, fat, fiber,
+        type: autoType, name, portion, calories, protein, carbs, fat, fiber,
         ingredients: pendingIngredients.slice()
       };
-      savedMsg = `✏️ ${name} actualizada`;
+      savedMsg = `✏️ ${name} actualizada (${autoType})`;
     }
     cancelMealEdit();
   } else {
+    const nowTs = Date.now();
+    const autoType = inferMealTypeByHour(nowTs);
     const meal = {
-      id: 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-      type: selectedMealType, name, portion, calories, protein, carbs, fat, fiber,
-      ingredients: pendingIngredients.slice(), ts: Date.now()
+      id: 'm_' + nowTs + '_' + Math.random().toString(36).slice(2, 6),
+      type: autoType, name, portion, calories, protein, carbs, fat, fiber,
+      ingredients: pendingIngredients.slice(), ts: nowTs
     };
     logs[currentDate].meals.push(meal);
-    savedMsg = `✅ ${name} guardada en ${selectedMealType}` + (currentDate !== localDateKey() ? ` (${currentDate})` : '');
+    savedMsg = `✅ ${name} guardada en ${autoType} (${formatMealTime(nowTs)})` + (currentDate !== localDateKey() ? ` · ${currentDate}` : '');
   }
   saveLogs(logs);
 
